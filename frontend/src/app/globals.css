@@ -591,3 +591,24 @@ body {
 .routing-panel-content::-webkit-scrollbar-corner {
   display: none;
 }
+
+.map-search-below {
+  position: fixed;
+  top: 88px;
+  right:1000px;
+  width: min(270px, calc(100vw - 28px));
+  z-index: 100;
+  pointer-events: auto;
+  animation: searchDropIn 200ms ease-out;
+}
+
+@keyframes searchDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
