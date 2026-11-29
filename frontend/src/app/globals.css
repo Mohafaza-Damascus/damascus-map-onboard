@@ -1,5 +1,5 @@
 @import "tailwindcss";
-
+@custom-variant dark (&:where(.dark, .dark *));
 :root {
   /* Green */
   --green: #064239;
@@ -112,7 +112,7 @@ body {
   color: #064239;
 }
 
-@media (prefers-color-scheme: dark) {
+/* @media (prefers-color-scheme: dark) {
   ::selection {
     background-color: #064239;
     color: #ecc988;
@@ -122,7 +122,7 @@ body {
     background-color: #064239;
     color: #ecc988;
   }
-}
+} */
 
 .dark ::selection,
 [data-theme='dark'] ::selection {
@@ -318,7 +318,6 @@ body {
 }
 
 
-
 .map-place-card {
   --map-card-top: max(92px, calc(env(safe-area-inset-top, 0px) + 82px));
   --map-card-bottom: calc(180px + max(20px, env(safe-area-inset-bottom, 0px)));
@@ -332,27 +331,61 @@ body {
   max-width: calc(100% - 32px);
 
   height: auto;
-  
+  max-height: min(
+    580px,
+    calc(200dvh - var(--map-card-top) - var(--map-card-bottom))
+  );
+
   display: flex;
   flex-direction: column;
 
+  min-height: 0;
   overflow: hidden;
   border-radius: 24px;
-  max-height: 515;
 }
 
+/* Scroll starts from details only */
 .map-place-card-content {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-  
+  scroll-behavior: smooth;
+
+  scrollbar-width: thin;
+  scrollbar-color: #3a6962 transparent;
 }
 
+/* Chrome - Edge - Safari */
 .map-place-card-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.map-place-card-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.map-place-card-content::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    180deg,
+    #064239,
+    #5b8b80
+  );
+  border-radius: 20px;
+}
+
+.map-place-card-content::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.map-place-card-content::-webkit-scrollbar-corner {
   display: none;
 }
+
+
 
 @media (prefers-reduced-motion: no-preference) {
   .map-place-card {
@@ -370,6 +403,7 @@ body {
     animation-duration: 1ms;
   }
 }
+
 
 @keyframes place-card-enter {
   from { transform: translateX(calc(-100% - 16px)); }
@@ -471,8 +505,6 @@ body {
 
 
 
-
-
 /* Routing Panel - Responsive */
 .routing-panel {
   --routing-panel-top: max(92px, calc(env(safe-area-inset-top, 0px) + 82px));
@@ -488,7 +520,7 @@ body {
 
   height: auto;
   max-height: calc(
-    800dvh - var(--routing-panel-top) - var(--routing-panel-bottom)
+    110dvh - var(--routing-panel-top) - var(--routing-panel-bottom)
   );
 
   display: flex;
@@ -503,16 +535,134 @@ body {
   z-index: 51;
 }
 
-/* Scrollable Content */
+
 .routing-panel-content {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: none;
+  scroll-behavior: smooth;
+
+  scrollbar-width: thin;
+  scrollbar-color: #3a6962 transparent;
 }
 
+/* Scrollbar */
 .routing-panel-content::-webkit-scrollbar {
+  width: 6px;
+  height: 0;
+}
+
+/* Hide ALL scrollbar arrows */
+.routing-panel-content::-webkit-scrollbar-button,
+.routing-panel-content::-webkit-scrollbar-button:single-button,
+.routing-panel-content::-webkit-scrollbar-button:vertical:decrement,
+.routing-panel-content::-webkit-scrollbar-button:vertical:increment,
+.routing-panel-content::-webkit-scrollbar-button:start:decrement,
+.routing-panel-content::-webkit-scrollbar-button:end:increment {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+/* Track */
+.routing-panel-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Thumb */
+.routing-panel-content::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    180deg,
+    #064239,
+    #5b8b80
+  );
+  border-radius: 20px;
+  border: none;
+}
+
+/* Hover */
+.routing-panel-content::-webkit-scrollbar-thumb:hover {
+  background: #064239;
+}
+
+.routing-panel-content::-webkit-scrollbar-corner {
   display: none;
 }
 
+.map-search-below {
+  position: fixed;
+  top: 88px;
+  right:1000px;
+  width: min(270px, calc(100vw - 28px));
+  z-index: 100;
+  pointer-events: auto;
+  animation: searchDropIn 200ms ease-out;
+}
+
+@keyframes searchDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Dark mode base tokens — يتم تفعيلها فقط عند اختيار الوضع الليلي */
+.dark {
+  color-scheme: dark;
+
+  --paper: #151b1b;
+  --white: #202827;
+  --cream: #1b2422;
+  --cream-cultural: #202a27;
+  --paper-light: #202927;
+  --cream-soft: #29332f;
+  --cream-dark: #35413b;
+
+  --card-bg: #202927;
+  --card-bg-soft: #26332f;
+  --inactive-bg: #35413b;
+
+  --text: #e2e9e5;
+  --text-dark: #d6e4de;
+  --text-primary: #e6f0ee;
+  --text-muted: #a0ada7;
+  --text-cultural: #d6e4de;
+  --text-cultural-muted: #a0ada7;
+  --text-soft: rgba(226, 233, 229, 0.78);
+  --text-soft-muted: rgba(226, 233, 229, 0.48);
+  --text-green-79: rgba(226, 233, 229, 0.85);
+  --text-sd-muted: #a0b7ad;
+
+  --border: rgba(220, 235, 228, 0.14);
+  --border-soft: rgba(220, 235, 228, 0.1);
+
+  --background: var(--paper);
+  --foreground: var(--text);
+
+  --main-bg: linear-gradient(
+    156.64deg,
+    rgba(21, 27, 27, 0.95) 28.64%,
+    rgba(39, 54, 48, 0.9) 46.12%,
+    rgba(21, 27, 27, 0.95) 73.59%
+  );
+
+  --section-bg: linear-gradient(
+    132.26deg,
+    rgba(32, 41, 39, 0.9) 12.79%,
+    rgba(53, 65, 59, 0.8) 56.91%,
+    rgba(32, 41, 39, 0.9) 74.94%
+  );
+}
+
+/* خلفية ونص الصفحة الأساسيان */
+.dark body {
+  background: var(--paper);
+  color: var(--text);
+}

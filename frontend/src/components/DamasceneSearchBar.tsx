@@ -346,9 +346,9 @@ export default function DamasceneSearchBar({
  
 return (
   <div
-    ref={searchContainerRef}
-    dir="rtl"
-    className="relative z-50 flex items-center shrink-0"
+  ref={searchContainerRef}
+  dir="rtl"
+  className="relative z-[100] flex items-center shrink-0"
     onKeyDown={(event) => {
       if (event.key === 'Escape') {
         setIsSearchOpen(false);
@@ -358,79 +358,66 @@ return (
     }}
   >
 
-{/* Expandable Navbar Search */}
-<div
-  className={`
-    relative flex items-center h-10 sm:h-11
-    rounded-full overflow-hidden
-    transition-all duration-300 ease-in-out
-    ${
-      isSearchOpen
-        ? 'w-45 bg-white dark:bg-zinc-900 border border-[#064239] shadow-lg'
-        : 'w-10 sm:w-11 bg-[#fdfbf7] border border-[#064239]'
+{/* Search Icon - داخل الناف بار */}
+<button
+  ref={searchButtonRef}
+  type="button"
+  onClick={() => {
+    if (isSearchOpen) {
+      setIsSearchOpen(false);
+      setIsOpen(false);
+    } else {
+      setIsSearchOpen(true);
+      setIsOpen(query.trim().length >= 2);
+
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
     }
-  `}
+  }}
+  aria-label={isSearchOpen ? 'إغلاق البحث' : 'بحث'}
+  aria-expanded={isSearchOpen}
+  className="flex size-10 sm:size-11 shrink-0 items-center justify-center rounded-full bg-[#fdfbf7] border border-[#064239] text-[#064239] cursor-pointer"
 >
-  {/* Search / Close Button */}
-  <button
-    ref={searchButtonRef}
-    type="button"
-    onClick={() => {
-      if (isSearchOpen) {
-        setIsSearchOpen(false);
-        setIsOpen(false);
-      } else {
-        setIsSearchOpen(true);
-        setIsOpen(query.trim().length >= 2);
-      }
-    }}
-    aria-label={isSearchOpen ? 'إغلاق البحث' : 'بحث'}
-    aria-expanded={isSearchOpen}
-    className="absolute right-0 z-10 flex size-10 sm:size-11 shrink-0 items-center justify-center rounded-full text-[#064239] dark:text-emerald-400 cursor-pointer"
-  >
-    {isSearchOpen
-      ? <X className="w-5 h-5" />
-      : <Search className="w-5 h-5" />
-    }
-  </button>
+  {isSearchOpen
+    ? <X className="w-5 h-5" />
+    : <Search className="w-5 h-5" />
+  }
+</button>
 
-  {/* Search Input */}
-  <input
-    ref={inputRef}
-    type="text"
-    value={query}
-    onChange={(e) => setQuery(e.target.value)}
-    onKeyDown={handleKeyDown}
-    onFocus={() => {
-      if (results.length > 0) setIsOpen(true);
-    }}
-    placeholder={placeholder || 'ابحث في دمشق'}
-    aria-label="البحث في دمشق"
-    dir="rtl"
-    tabIndex={isSearchOpen ? 0 : -1}
-    className={`
-      h-full w-full min-w-0 bg-[#fdfbf7]
-      pr-12 pl-10 text-sm font-semibold
-      text-[#064239] dark:text-zinc-100
-      placeholder:text-zinc-400
-      focus:outline-none
-      transition-opacity duration-200
-      ${isSearchOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
-    `}
-  />
+{/* Search Input - يظهر تحت الناف بار */}
+{isSearchOpen && (
+  <div className="map-search-below">
+    <div className="relative flex items-center w-full h-11 rounded-full bg-[#fdfbf7] dark:bg-zinc-900 border border-[#064239] shadow-lg overflow-hidden ">
 
-  {/* Loading */}
-  {loading && isSearchOpen && (
-    <Loader2 className="absolute left-9 w-4 h-4 animate-spin text-[#064239]" />
-  )}
+      <input
+        ref={inputRef}
+        type="text"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={handleKeyDown}
+        onFocus={() => {
+          if (results.length > 0) setIsOpen(true);
+        }}
+        placeholder={placeholder || 'ابحث في دمشق'}
+        aria-label="البحث في دمشق"
+        dir="rtl"
+        tabIndex={0}
+        className="h-full w-full min-w-0 bg-transparent pr-9 pl-10 text-sm font-semibold text-[#064239] dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none "
+      />
 
-</div>
+      {loading && (
+        <Loader2 className="absolute left-4 w-4 h-4 animate-spin text-[#064239]" />
+      )}
+    </div>
+  </div>
+)}
 
     {/* قائمة النتائج المنسدلة */}
     {isSearchOpen && isOpen && results.length > 0 && (
       <div
         id="map-search-panel"
-        className="absolute top-full left-0 mt-3 w-[min(360px,calc(100vw-2rem))] bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 overflow-hidden max-h-[65vh] flex flex-col animate-in fade-in slide-in-from-top-2 duration-200"
+        className="fixed top-[135px] right-[999px] w-[min(360px,calc(100vw-2rem))] bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 overflow-hidden max-h-[65vh] flex flex-col animate-in fade-in slide-in-from-top-2 duration-200"
         dir="rtl"
       >
         {/* تبويبات تصفية النتائج */}
@@ -574,8 +561,8 @@ return (
       id="map-search-panel"
       dir="rtl"
       className="
-        absolute top-12 left-0 mt-3
-        w-[min(280px,calc(100vw-2rem))]
+        fixed top-[135px] right-[999px]
+        w-[min(278px,calc(100vw-2rem))]
         bg-[#fdfbf7] dark:bg-zinc-900
         rounded-2xl shadow-2xl
         border border-[#064239]/15

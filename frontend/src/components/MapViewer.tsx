@@ -49,6 +49,7 @@ import {
   Route,
   X,
   Moon,
+  Sun,
   Church,
   Box,
 } from "lucide-react";
@@ -100,9 +101,38 @@ export default function MapViewer({
   const clearPoiHoverRef = useRef(() => {});
   const [loading, setLoading] = useState(true);
   const userLocation = useUserLocation(loading ? null : mapInstanceRef.current);
+
+  // الهوية البصرية مستقلة عن الوضع الليلي
   const [activeTheme, setActiveTheme] = useState<ThemeKey>("classic");
+
+  // الوضع الليلي
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [themePreferenceLoaded, setThemePreferenceLoaded] = useState(false);
   const [isThreeDNoticeOpen, setIsThreeDNoticeOpen] = useState(false);
   const [mapViewMode, setMapViewMode] = useState<"2d" | "3d">("2d");
+
+
+
+    // استعادة الوضع المحفوظ عند فتح الصفحة
+  useEffect(() => {
+    const savedMode = localStorage.getItem("damasguide-color-mode");
+
+    setIsDarkMode(savedMode === "dark");
+    setThemePreferenceLoaded(true);
+  }, []);
+
+  // تطبيق الوضع على كامل الواجهة وحفظ الاختيار
+  useEffect(() => {
+    if (!themePreferenceLoaded) return;
+
+    document.documentElement.classList.toggle("dark", isDarkMode);
+
+    localStorage.setItem(
+      "damasguide-color-mode",
+      isDarkMode ? "dark" : "light",
+    );
+  }, [isDarkMode, themePreferenceLoaded]);
+
   const closeThreeDNotice = () => {
     setIsThreeDNoticeOpen(false);
     setMapViewMode("2d");
@@ -1778,11 +1808,16 @@ export default function MapViewer({
       }
     };
   }, []); // مصفوفة فارغة لضمان عدم إعادة إنشاء الخريطة نهائياً عند تغيير أي حالة
-
-  // التبديل اللحظي للنمط اللوني عند طلب المستخدم حصراً
+  // تطبيق الهوية البصرية والوضع اللوني الحالي على الخريطة
   useEffect(() => {
-    if (!loading) applyThemeToMap(mapInstanceRef.current, activeTheme);
-  }, [loading, activeTheme]);
+    if (!loading) {
+      applyThemeToMap(
+        mapInstanceRef.current,
+        activeTheme,
+        isDarkMode ? "dark" : "light",
+      );
+    }
+  }, [loading, activeTheme, isDarkMode]);
 
   // التحكم بظهور وفلترة طبقات التقسيمات الإدارية الذكية وفق التسلسل الهرمي
   useEffect(() => {
@@ -2306,6 +2341,16 @@ export default function MapViewer({
   const handleApplyRouteGeoJSON = (geojson: any, result?: RouteResult) => {
     const map = mapInstanceRef.current;
     if (!map || !map.isStyleLoaded()) return;
+    // إزالة الإطارات البيضاء القديمة للمسارات نهائياً
+[
+  "routing-path-casing",
+  "routing-walk-casing",
+  "routing-bus-casing",
+].forEach((id) => {
+  if (map.getLayer(id)) {
+    map.removeLayer(id);
+  }
+});
     const routeData = result?.route_legs?.length
       ? {
           type: "FeatureCollection",
@@ -2350,51 +2395,6 @@ export default function MapViewer({
         "line-join": "round" as const,
       };
 
-      // طبقة السيارة: أبيض -> ذهبي -> أخضر دمشق.
-      map.addLayer({
-        id: "routing-path-casing",
-        type: "line",
-        source: "routing-path-source",
-        filter: carFilter,
-        layout: roundedLineLayout,
-        paint: {
-          "line-color": "#FFFFFF",
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            9,
-            14,
-            12,
-            17,
-            15,
-          ],
-          "line-opacity": 1,
-        },
-      });
-      map.addLayer({
-        id: "routing-path-accent",
-        type: "line",
-        source: "routing-path-source",
-        filter: carFilter,
-        layout: roundedLineLayout,
-        paint: {
-          "line-color": "#ECC988", // gold-light
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            7,
-            14,
-            9.5,
-            17,
-            12,
-          ],
-          "line-opacity": 1,
-        },
-      });
       map.addLayer({
         id: "routing-path-line",
         type: "line",
@@ -2402,7 +2402,7 @@ export default function MapViewer({
         filter: carFilter,
         layout: roundedLineLayout,
         paint: {
-          "line-color": "#064239", // green
+          "line-color": "#3A6962", // green
           "line-width": [
             "interpolate",
             ["linear"],
@@ -2414,7 +2414,7 @@ export default function MapViewer({
             17,
             9,
           ],
-          "line-opacity": 1,
+          "line-opacity": 0.75,
         },
       });
 
@@ -2462,7 +2462,7 @@ export default function MapViewer({
             8,
           ],
           "line-dasharray": [2, 2],
-          "line-opacity": 1,
+          "line-opacity": 0.75,
         },
       });
 
@@ -2508,22 +2508,22 @@ export default function MapViewer({
             17,
             10.5,
           ],
-          "line-opacity": 1,
+          "line-opacity": 0.78,
         },
       });
     }
 
-    [
-      "routing-path-casing",
-      "routing-path-accent",
-      "routing-path-line",
-      "routing-walk-casing",
-      "routing-walk-line",
-      "routing-bus-casing",
-      "routing-bus-line",
-    ].forEach((id) => {
-      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
-    });
+ [
+  "routing-path-line",
+  "routing-walk-casing",
+  "routing-walk-line",
+  "routing-bus-casing",
+  "routing-bus-line",
+].forEach((id) => {
+  if (map?.getLayer(id)) {
+    map.setLayoutProperty(id, "visibility", "visible");
+  }
+});
 
     routingMarkersRef.current.forEach((marker) => marker.remove());
     routingMarkersRef.current = [];
@@ -2622,8 +2622,6 @@ export default function MapViewer({
   const handleClearRoute = () => {
     const map = mapInstanceRef.current;
     [
-      "routing-path-casing",
-      "routing-path-accent",
       "routing-path-line",
       "routing-walk-casing",
       "routing-walk-line",
@@ -2776,11 +2774,25 @@ export default function MapViewer({
       </a>
 
       <div
-        className="map-header-theme z-40 flex items-center gap-1 rounded-2xl border border-[#064239]/10 bg-[#fdfbf7]/90 p-1 shadow-lg"
+        className="map-header-theme z-40 flex items-center gap-1 rounded-2xl border border-[#064239]/10 bg-[#fdfbf7]/90 p-1 shadow-lg dark:border-white/10 dark:bg-zinc-900/90"
         dir="rtl"
         role="group"
         aria-label="عرض الخريطة وهويتها"
       >
+        {/* <button
+  type="button"
+  onClick={() => setIsDarkMode((current) => !current)}
+  aria-label={isDarkMode ? "تفعيل الوضع الفاتح" : "تفعيل الوضع الليلي"}
+  aria-pressed={isDarkMode}
+  title={isDarkMode ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الليلي"}
+  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#064239] transition-all hover:bg-[#f3eddf] active:scale-95 cursor-pointer dark:text-amber-300 dark:hover:bg-zinc-800"
+>
+  {isDarkMode ? (
+    <Sun className="h-4 w-4" />
+  ) : (
+    <Moon className="h-4 w-4" />
+  )}
+</button> */}
         <button
           type="button"
           onClick={() => setActiveTheme(theme => theme === "classic" ? "governorate" : "classic")}
@@ -2799,7 +2811,7 @@ export default function MapViewer({
           className={`rounded-xl px-2.5 py-1.5 text-[11px] font-black transition-all cursor-pointer active:scale-95 ${
             mapViewMode === "2d"
               ? "bg-[#064239] text-white shadow-sm"
-              : "text-[#064239] hover:bg-[#f3eddf]"
+              : "text-[#064239] hover:bg-[#f3eddf] dark:text-zinc-200 dark:hover:bg-zinc-800"
           }`}
           aria-pressed={mapViewMode === "2d"}
           title="العرض ثنائي الأبعاد"

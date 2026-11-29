@@ -125,7 +125,7 @@ export default function TransitDrawer({
 
       {/* لوحة مستكشف النقل العام (Desktop: كارت عائم على اليمين | Mobile: درج سفلي كامل) */}
       <div
-        className="fixed sm:absolute bottom-0 sm:bottom-auto sm:top-20 inset-x-0 sm:inset-x-auto sm:right-4 z-50 sm:w-96 bg-[#fdfbf7] dark:bg-zinc-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#064239]/20 dark:border-white/10 flex flex-col max-h-[75dvh] sm:max-h-[calc(100vh-6.5rem)] pb-safe sm:pb-0 overflow-hidden transition-all duration-300 animate-in slide-in-from-bottom sm:slide-in-from-right"
+        className="fixed sm:absolute sm:top-23 inset-x-0 sm:inset-x-auto sm:right-4 z-50 sm:w-96 bg-[#fdfbf7] dark:bg-zinc-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-[#064239]/20 dark:border-white/10 flex flex-col max-h-[75dvh] sm:max-h-[calc(100vh-6.5rem)] pb-safe sm:pb-0 overflow-hidden transition-all duration-300 animate-in slide-in-from-bottom sm:slide-in-from-right"
         dir="rtl"
       >
         {/* ترويسة اللوحة العلوية */}
