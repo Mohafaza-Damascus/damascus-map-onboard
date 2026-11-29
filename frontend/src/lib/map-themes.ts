@@ -35,7 +35,7 @@ export const FIGMA_TOKENS = {
 };
 
 export type ThemeKey = 'classic' | 'governorate';
-
+export type MapColorMode = 'light' | 'dark';
 export interface ThemeConfig {
   id: ThemeKey;
   label: string;
@@ -136,31 +136,107 @@ const governoratePaint: [string, string, string][] = [
 ];
 const originalNaturePaint = new WeakMap<object, Map<string, unknown>>();
 
-export function applyThemeToMap(map: any, themeKey: ThemeKey) {
+const darkNaturePaint: [string, string, string][] = [
+  ...['park', 'landcover-grass', 'landcover-grass-park', 'landcover-wood'].flatMap(
+    (id): [string, string, string][] => [
+      [id, 'fill-color', '#29483b'],
+      [id, 'fill-outline-color', '#3b6652'],
+    ],
+  ),
+  ...['water', 'water-intermittent'].map(
+    (id): [string, string, string] => [id, 'fill-color', '#233f50'],
+  ),
+  ...[
+    'waterway_tunnel',
+    'waterway-other',
+    'waterway-other-intermittent',
+    'waterway-stream-canal',
+    'waterway-stream-canal-intermittent',
+    'waterway-river',
+    'waterway-river-intermittent',
+  ].map(
+    (id): [string, string, string] => [id, 'line-color', '#41677d'],
+  ),
+  ['highway-area', 'fill-color', '#343d3b'],
+  ...['tunnel-motorway-link', 'bridge-motorway-link'].flatMap(
+    (id): [string, string, string][] => [
+      [id, 'line-color', '#c4aa79'],
+      [`${id}-casing`, 'line-color', '#303936'],
+    ],
+  ),
+];
+
+const darkMapColors: ThemeConfig['colors'] = {
+  motorway: '#c6a878',
+  motorwayCasing: '#454943',
+  primary: '#aaa895',
+  primaryCasing: '#3c423e',
+  secondary: '#858e85',
+  secondaryCasing: '#343b37',
+  minor: '#626e67',
+  minorCasing: '#2c3430',
+  background: '#252b29',
+  building: '#343b37',
+  buildingOutline: '#46504a',
+  text: '#d0d5cc',
+  halo: '#252b29',
+};  
+
+export function applyThemeToMap(
+  map: any,
+  themeKey: ThemeKey,
+  colorMode: MapColorMode = 'light',
+) {
   if (!map || typeof map.getLayer !== 'function') return;
 
   const theme = THEMES[themeKey];
   if (!theme) return;
 
-  const { colors } = theme;
+  const colors = colorMode === 'dark' ? darkMapColors : theme.colors;
 
-  // Restore the original nature palette when switching to an existing identity.
+  // حفظ ألوان الطبيعة الأصلية مرة واحدة حتى نستطيع استعادتها.
   let originalPaint = originalNaturePaint.get(map);
-  if (themeKey === 'governorate' && !originalPaint) {
+
+  if (!originalPaint) {
     originalPaint = new Map();
     originalNaturePaint.set(map, originalPaint);
   }
-  governoratePaint.forEach(([id, prop, color]) => {
+
+  const activeNaturePaint =
+    colorMode === 'dark'
+      ? darkNaturePaint
+      : themeKey === 'governorate'
+        ? governoratePaint
+        : [];
+
+  // حفظ القيم الأصلية لكل طبقة قبل تعديلها.
+  const allNaturePaint = [...governoratePaint, ...darkNaturePaint];
+
+  allNaturePaint.forEach(([id, prop]) => {
     if (!map.getLayer(id)) return;
+
     const key = `${id}:${prop}`;
-    if (themeKey === 'governorate') {
-      if (!originalPaint!.has(key)) {
-        originalPaint!.set(key, map.getPaintProperty(id, prop) ?? null);
-      }
-      map.setPaintProperty(id, prop, color);
-    } else if (originalPaint?.has(key)) {
-      map.setPaintProperty(id, prop, originalPaint.get(key));
+
+    if (!originalPaint!.has(key)) {
+      originalPaint!.set(key, map.getPaintProperty(id, prop) ?? null);
     }
+  });
+
+  // استعادة الألوان الأصلية أولاً، ثم تطبيق لوحة الوضع الحالي.
+  allNaturePaint.forEach(([id, prop]) => {
+    if (!map.getLayer(id)) return;
+
+    const key = `${id}:${prop}`;
+
+    if (originalPaint!.has(key)) {
+      map.setPaintProperty(id, prop, originalPaint!.get(key));
+    }
+  });
+
+  activeNaturePaint.forEach(([id, prop, color]) => {
+    if (!map.getLayer(id)) return;
+
+    map.setPaintProperty(id, prop, color);
   });
 
   const safeSetPaint = (layerId: string, prop: string, value: any) => {
@@ -260,6 +336,8 @@ export function applyThemeToMap(map: any, themeKey: ThemeKey) {
   labelLayers.forEach((id) => {
     safeSetPaint(id, 'text-color', colors.text);
     safeSetPaint(id, 'text-halo-color', colors.halo);
-    if (themeKey !== 'governorate') safeSetPaint(id, 'text-halo-width', 2.0);
+    if (colorMode === 'dark' || themeKey !== 'governorate') {
+  safeSetPaint(id, 'text-halo-width', 2.0);
+}
   });
 }
