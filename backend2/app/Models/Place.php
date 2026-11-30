@@ -33,7 +33,7 @@ class Place extends Model
         'sector' => 'Public',
         'location_text' => '',
         'opening_hours' => '{}',
-        'is_verified' => true,
+        'is_verified' => false,
         'is_visible' => true,
     ];
 
