@@ -15,7 +15,7 @@ class SubCategorySeeder extends Seeder
     {
         $path = database_path('data/categories.json');
 
-        if (!File::exists($path)) {
+        if (! File::exists($path)) {
             throw new RuntimeException(
                 "Categories JSON file not found: {$path}"
             );
@@ -32,18 +32,18 @@ class SubCategorySeeder extends Seeder
             $total = 0;
 
             foreach ($categories as $categoryData) {
-                $category = Category::where(
-                    'slug',
-                    $categoryData['slug']
-                )->first();
+                $category = Category::where('slug', $categoryData['slug'])->first();
 
-                if (!$category) {
+                if (! $category) {
                     throw new RuntimeException(
                         "Category not found: {$categoryData['slug']}. Run CategorySeeder first."
                     );
                 }
 
-                foreach ($categoryData['subcategories'] ?? [] as $item) {
+                $items = $categoryData['subcategories'] ?? [];
+
+                // 1) إنشاء/تحديث التصنيفات الفرعية. ما بنلمس icon (متل Django: مو بالـ defaults)
+                foreach ($items as $item) {
                     SubCategory::updateOrCreate(
                         [
                             'category_id' => $category->id,
@@ -52,11 +52,24 @@ class SubCategorySeeder extends Seeder
                         [
                             'name_ar' => $item['name_ar'],
                             'name_en' => $item['name_en'] ?? '',
-                            'icon' => $item['icon'] ?? null,
                         ]
                     );
 
                     $total++;
+                }
+
+                // 2) ربط التصنيف الأب بعد ما انخلقوا كلهم (الأب ممكن يجي بعد ابنو بالملف)
+                foreach ($items as $item) {
+                    $parentId = ! empty($item['parent'])
+                        ? SubCategory::where('category_id', $category->id)
+                            ->where('slug', $item['parent'])
+                            ->firstOrFail()
+                            ->id
+                        : null;
+
+                    SubCategory::where('category_id', $category->id)
+                        ->where('slug', $item['slug'])
+                        ->update(['parent_id' => $parentId]);
                 }
             }
 
@@ -65,7 +78,7 @@ class SubCategorySeeder extends Seeder
             );
 
             $this->command->info(
-                'Total subcategories in database: ' . SubCategory::count()
+                'Total subcategories in database: '.SubCategory::count()
             );
         });
     }

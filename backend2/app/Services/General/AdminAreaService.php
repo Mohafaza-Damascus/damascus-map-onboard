@@ -52,9 +52,9 @@ class AdminAreaService
 
     public function isInsideDamascus(float $lat, float $lon): bool
     {
-        $b = config('damascus.bounds');
+        $bounds = config('damascus.bounds');
 
-        return $lat >= $b['lat_min'] && $lat <= $b['lat_max']
-            && $lon >= $b['lon_min'] && $lon <= $b['lon_max'];
+        return $lat >= $bounds['latitude']['min'] && $lat <= $bounds['latitude']['max']
+            && $lon >= $bounds['longitude']['min'] && $lon <= $bounds['longitude']['max'];
     }
 }

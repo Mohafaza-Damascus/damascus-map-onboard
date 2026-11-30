@@ -6,7 +6,6 @@ use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-
     /**
      * Seed the application's database.
      */
@@ -17,6 +16,9 @@ class DatabaseSeeder extends Seeder
             StreetSeeder::class,
             CategorySeeder::class,
             SubCategorySeeder::class,
+            PlaceSeeder::class,
+            AdditionalPlacesSeeder::class,
+            PoiRichDetailsSeeder::class,
         ]);
     }
 }
