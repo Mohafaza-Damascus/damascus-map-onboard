@@ -16,6 +16,7 @@ class SubCategory extends Model
         'name_en',
         'slug',
         'icon',
+        'parent_id',
     ];
 
     protected $attributes = [
@@ -27,10 +28,10 @@ class SubCategory extends Model
         return $this->belongsTo(Category::class, 'category_id');
     }
 
-    // public function places(): HasMany
-    // {
-    //     return $this->hasMany(Place::class, 'sub_category_id');
-    // }
+    public function places(): HasMany
+    {
+        return $this->hasMany(Place::class, 'sub_category_id');
+    }
 
     public function getEffectiveIconAttribute(): string
     {
@@ -41,5 +42,16 @@ class SubCategory extends Model
     public function getEffectiveColorAttribute(): string
     {
         return '#064239';
+    }
+
+    /** التصنيف الفرعي الأب (مثلاً: "مراكز صحية" أب لفروعها) */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(SubCategory::class, 'parent_id');
+    }
+
+    public function children(): HasMany
+    {
+        return $this->hasMany(SubCategory::class, 'parent_id');
     }
 }

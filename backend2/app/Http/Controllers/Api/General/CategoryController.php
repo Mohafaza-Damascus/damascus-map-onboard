@@ -3,65 +3,26 @@
 namespace App\Http\Controllers\Api\General;
 
 use App\Http\Controllers\Controller;
-use App\Models\Category;
-use App\Http\Requests\StoreCategoryRequest;
-use App\Http\Requests\UpdateCategoryRequest;
+use App\Http\Resources\CategoryCollection;
+use App\Services\General\CategoryService;
+use Dedoc\Scramble\Attributes\Group;
 
+#[Group('Categories', description: 'تصنيفات الأماكن والمنشآت')]
 class CategoryController extends Controller
 {
+    public function __construct(
+        private readonly CategoryService $service
+    ) {}
+
     /**
-     * Display a listing of the resource.
+     * قائمة التصنيفات الرئيسية والفرعية.
+     *
+     * مطابقة لـ views.list_categories في Django.
      */
-    public function index()
+    public function index(): CategoryCollection
     {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    // public function store(StoreCategoryRequest $request)
-    // {
-    //     //
-    // }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(Category $category)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Category $category)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    // public function update(UpdateCategoryRequest $request, Category $category)
-    // {
-    //     //
-    // }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Category $category)
-    {
-        //
+        return new CategoryCollection(
+            $this->service->list()
+        );
     }
 }

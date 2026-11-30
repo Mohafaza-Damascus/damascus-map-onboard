@@ -15,6 +15,12 @@ return new class extends Migration
                 ->constrained('categories')
                 ->cascadeOnDelete();
 
+            // تصنيف فرعي أب (مثلاً "مراكز صحية" أب لفروعها)
+            $table->foreignId('parent_id')
+                ->nullable()
+                ->constrained('subcategories')
+                ->cascadeOnDelete();
+
             $table->string('name_ar', 100);
             $table->string('name_en', 100)->default('');
             $table->string('slug', 100);

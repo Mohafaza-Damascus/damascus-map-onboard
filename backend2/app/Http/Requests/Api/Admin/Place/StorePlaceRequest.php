@@ -23,7 +23,7 @@ class StorePlaceRequest extends FormRequest
             'sub_category_id' => [
                 'required',
                 'integer',
-                'exists:sub_categories,id',
+                'exists:subcategories,id',
             ],
 
             'admin_area_id' => [
@@ -37,14 +37,14 @@ class StorePlaceRequest extends FormRequest
             'latitude' => [
                 'required',
                 'numeric',
-                'between:' . config('damascus.bounds.latitude.min') . ',' .
+                'between:'.config('damascus.bounds.latitude.min').','.
                     config('damascus.bounds.latitude.max'),
             ],
 
             'longitude' => [
                 'required',
                 'numeric',
-                'between:' . config('damascus.bounds.longitude.min') . ',' .
+                'between:'.config('damascus.bounds.longitude.min').','.
                     config('damascus.bounds.longitude.max'),
             ],
 
@@ -94,10 +94,10 @@ class StorePlaceRequest extends FormRequest
     {
         foreach ($this->input('communication_info', []) as $index => $contact) {
             if (
-                !is_array($contact) ||
-                !isset($contact['type'], $contact['value']) ||
-                !is_string($contact['type']) ||
-                !is_string($contact['value'])
+                ! is_array($contact) ||
+                ! isset($contact['type'], $contact['value']) ||
+                ! is_string($contact['type']) ||
+                ! is_string($contact['value'])
             ) {
                 continue;
             }
@@ -108,27 +108,22 @@ class StorePlaceRequest extends FormRequest
             $valid = match ($type) {
                 'phone' => preg_match('/^\d{7}$/', $value) === 1,
 
-                'mobile', 'whatsapp' =>
-                    preg_match('/^09\d{8}$/', $value) === 1,
+                'mobile', 'whatsapp' => preg_match('/^09\d{8}$/', $value) === 1,
 
-                'email' =>
-                    preg_match('/^[A-Za-z0-9._%+-]+@gmail\.com$/', $value) === 1,
+                'email' => preg_match('/^[A-Za-z0-9._%+-]+@gmail\.com$/', $value) === 1,
 
                 'website' => $this->isValidHttpUrl($value),
 
-                'facebook' =>
-                    $this->isValidSocialUrl($value, 'facebook.com'),
+                'facebook' => $this->isValidSocialUrl($value, 'facebook.com'),
 
-                'instagram' =>
-                    $this->isValidSocialUrl($value, 'instagram.com'),
+                'instagram' => $this->isValidSocialUrl($value, 'instagram.com'),
 
-                'telegram' =>
-                    $this->isValidSocialUrl($value, 't.me'),
+                'telegram' => $this->isValidSocialUrl($value, 't.me'),
 
                 default => false,
             };
 
-            if (!$valid) {
+            if (! $valid) {
                 $validator->errors()->add(
                     "communication_info.$index.value",
                     'قيمة معلومات التواصل غير صالحة لهذا النوع.'
@@ -139,8 +134,8 @@ class StorePlaceRequest extends FormRequest
 
     private function isValidHttpUrl(string $value): bool
     {
-        if (!str_starts_with($value, 'http://') &&
-            !str_starts_with($value, 'https://')) {
+        if (! str_starts_with($value, 'http://') &&
+            ! str_starts_with($value, 'https://')) {
             return false;
         }
 
@@ -149,14 +144,14 @@ class StorePlaceRequest extends FormRequest
 
     private function isValidSocialUrl(string $value, string $domain): bool
     {
-        if (!$this->isValidHttpUrl($value)) {
+        if (! $this->isValidHttpUrl($value)) {
             return false;
         }
 
         $host = strtolower(parse_url($value, PHP_URL_HOST) ?? '');
 
         return $host === $domain ||
-            str_ends_with($host, '.' . $domain);
+            str_ends_with($host, '.'.$domain);
     }
 
     private function validateMedia(Validator $validator): void
@@ -166,7 +161,7 @@ class StorePlaceRequest extends FormRequest
         $coverCount = 0;
 
         foreach ($media as $index => $item) {
-            if (!is_array($item)) {
+            if (! is_array($item)) {
                 continue;
             }
 
@@ -175,7 +170,7 @@ class StorePlaceRequest extends FormRequest
                 FILTER_VALIDATE_BOOLEAN
             );
 
-            if (!$isCover) {
+            if (! $isCover) {
                 continue;
             }
 

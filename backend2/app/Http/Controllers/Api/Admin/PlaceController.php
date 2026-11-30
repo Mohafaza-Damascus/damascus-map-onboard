@@ -3,9 +3,9 @@
 namespace App\Http\Controller\Api\General;
 
 use App\Http\Controllers\Controller;
-use App\Models\Place;
 use App\Http\Requests\Api\Admin\Place\StorePlaceRequest;
 use App\Http\Requests\Api\Admin\Place\UpdatePlaceRequest;
+use App\Models\Place;
 
 class PlaceController extends Controller
 {

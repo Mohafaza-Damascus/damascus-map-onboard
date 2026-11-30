@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\General;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\General\IndexAdminAreaRequest;
-use App\Http\Requests\Api\General\LookupAdminAreaRequest;
+use App\Http\Requests\Api\General\AdminArea\IndexAdminAreaRequest;
+use App\Http\Requests\Api\General\AdminArea\LookupAdminAreaRequest;
 use App\Http\Resources\AdminAreaFeatureCollection;
 use App\Services\General\AdminAreaService;
 use Dedoc\Scramble\Attributes\Group;

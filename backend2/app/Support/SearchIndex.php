@@ -116,12 +116,12 @@ class SearchIndex
 
         // 3. ساروجة
         foreach (array_keys($variants) as $v) {
-            foreach (['ساروجه', 'ساروجا', 'ساروحه'] as $w) {
+            foreach (['ساروجه', 'ساروجة', 'ساروحه'] as $w) {
                 if (str_contains($v, $w)) {
                     $variants['ساروجه'] = true;
-                    $variants['ساروجا'] = true;
+                    $variants['ساروجة'] = true;
                     $variants['ساروج'] = true;
-                    break;
+                    break 2;
                 }
             }
         }

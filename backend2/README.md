@@ -60,9 +60,13 @@ npm run dev
 
 شغّلها يدوياً بالترتيب. كل Seeder بيستخدم `updateOrCreate` فإعادة تشغيله آمنة.
 
-| الترتيب | الأمر | يملأ جدول | ملف البيانات | يعتمد على |
+| الترتيب | Seeder | يملأ جدول | ملف البيانات | يعتمد على |
 |---|---|---|---|---|
-| 1 | `php artisan db:seed --class=AdminAreaSeeder` | `admin_areas` | `database/data/damascus_admin_areas.geojson` | — |
+| 1 | `AdminAreaSeeder` | `admin_areas` | `database/data/damascus_admin_areas.geojson` | — |
+| 2 | `StreetSeeder` | `streets` | `database/data/damascus_streets.geojson` | `AdminAreaSeeder` |
+| 3 | `CategorySeeder` | `categories` | `database/data/categories.json` | — |
+| 4 | `SubCategorySeeder` | `subcategories` | `database/data/categories.json` | `CategorySeeder` |
+
 
 
 ## الاختبارات وجودة الكود
