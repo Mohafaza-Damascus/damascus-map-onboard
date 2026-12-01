@@ -63,16 +63,18 @@ class IndexPlaceRequest extends FormRequest
         [$west, $south, $east, $north] = array_map('floatval', $coordinates);
 
         $valid =
-            is_finite($west)
-            && is_finite($south)
-            && is_finite($east)
-            && is_finite($north)
-            && $west >= -180
-            && $east <= 180
-            && $south >= -90
-            && $north <= 90
-            && $west <= $east
-            && $south <= $north;
+    is_finite($west)
+    && is_finite($south)
+    && is_finite($east)
+    && is_finite($north)
+    && $west >= -180
+    && $west <= 180
+    && $east >= -180
+    && $east <= 180
+    && $south >= -90
+    && $south <= 90
+    && $north >= -90
+    && $north <= 90;
 
         if (! $valid) {
             $validator->errors()->add('bbox', 'حدود غير صالحة');

@@ -29,7 +29,7 @@ class PlaceAdminResource extends JsonResource
             'longitude' => $place->longitude,
             'location_text' => $place->location_text,
 
-            'opening_hours' => $place->opening_hours,
+            'opening_hours' => (object) ($place->opening_hours ?? []),
 
             'is_visible' => $place->is_visible,
             'is_verified' => $place->is_verified,
@@ -38,9 +38,9 @@ class PlaceAdminResource extends JsonResource
             'admin_area_id' => $place->admin_area_id,
 
             'category_id' => $category?->id,
-            'category_name' => $category?->name_ar ?? '',
-            'sub_category_name' => $subcategory?->name_ar ?? '',
-            'admin_area_name' => $place->adminArea?->name_ar ?? '',
+            'category_name' => $category?->name_ar,
+'sub_category_name' => $subcategory?->name_ar,
+'admin_area_name' => $place->adminArea?->name_ar,
 
             'communication_info' => $place->communicationInfo
                 ->map(fn ($item) => [

@@ -173,54 +173,61 @@ class PlaceService
     /**
      * الفلاتر المشتركة بين القائمة والخريطة.
      */
-    private function filteredQuery(array $params): Builder
-    {
-        $query = Place::query();
+   
+private function filteredQuery(array $params): Builder
+{
+    $query = Place::query();
 
-        foreach ([
-            'category_id' => 'sub_category.category_id',
-            'subcategory_id' => 'sub_category_id',
-            'admin_area_id' => 'admin_area_id',
-        ] as $parameter => $column) {
-            if (isset($params[$parameter]) && $params[$parameter] !== '') {
-                $query->where($column, (int) $params[$parameter]);
-            }
-        }
-
-        foreach (['is_visible', 'is_verified'] as $field) {
-            if (array_key_exists($field, $params)) {
-                $query->where(
-                    $field,
-                    $params[$field] === 'true'
-                );
-            }
-        }
-
-        if (! empty($params['search'])) {
-            $term = trim($params['search']);
-
-            $query->where(function (Builder $builder) use ($term) {
-                $builder
-                    ->where('title_ar', 'ilike', "%{$term}%")
-                    ->orWhere('title_en', 'ilike', "%{$term}%");
-            });
-        }
-
-        if (! empty($params['bbox'])) {
-            [$west, $south, $east, $north] = array_map(
-                'floatval',
-                explode(',', $params['bbox'])
+    if (isset($params['category_id']) && $params['category_id'] !== '') {
+        $query->whereHas('subCategory', function (Builder $subcategoryQuery) use ($params) {
+            $subcategoryQuery->where(
+                'category_id',
+                (int) $params['category_id']
             );
-
-            $query
-                ->where('longitude', '>=', $west)
-                ->where('longitude', '<=', $east)
-                ->where('latitude', '>=', $south)
-                ->where('latitude', '<=', $north);
-        }
-
-        return $query;
+        });
     }
+
+    foreach ([
+        'subcategory_id' => 'sub_category_id',
+        'admin_area_id' => 'admin_area_id',
+    ] as $parameter => $column) {
+        if (isset($params[$parameter]) && $params[$parameter] !== '') {
+            $query->where($column, (int) $params[$parameter]);
+        }
+    }
+
+    foreach (['is_visible', 'is_verified'] as $field) {
+        if (array_key_exists($field, $params)) {
+            $query->where($field, $params[$field] === 'true');
+        }
+    }
+
+    if (! empty($params['search'])) {
+        $term = trim($params['search']);
+
+        $query->where(function (Builder $builder) use ($term) {
+            $builder
+                ->where('title_ar', 'ilike', "%{$term}%")
+                ->orWhere('title_en', 'ilike', "%{$term}%");
+        });
+    }
+
+    if (! empty($params['bbox'])) {
+        [$west, $south, $east, $north] = array_map(
+            'floatval',
+            explode(',', $params['bbox'])
+        );
+
+        $query
+            ->where('longitude', '>=', $west)
+            ->where('longitude', '<=', $east)
+            ->where('latitude', '>=', $south)
+            ->where('latitude', '<=', $north);
+    }
+
+    return $query;
+}
+
 
     /**
      * استبدال بيانات التواصل.
@@ -270,48 +277,55 @@ class PlaceService
     /**
      * بيانات التصنيفات والمناطق والقطاعات.
      */
-    public function metadata(): array
-    {
-        $categories = Category::query()
-            ->with('subcategories')
-            ->get()
-            ->map(function (Category $category): array {
-                return [
-                    'id' => $category->id,
-                    'name_ar' => $category->name_ar,
-                    'subcategories' => $category->subcategories
-                        ->map(fn ($subcategory) => [
-                            'id' => $subcategory->id,
-                            'name_ar' => $subcategory->name_ar,
-                        ])
-                        ->values()
-                        ->all(),
-                ];
-            })
-            ->all();
+    
+public function metadata(): array
+{
+    $categories = Category::query()
+        ->with('subcategories')
+        ->get()
+        ->map(function (Category $category): array {
+            return [
+                'id' => $category->id,
+                'name_ar' => $category->name_ar,
+                'subcategories' => $category->subcategories
+                    ->map(fn ($subcategory) => [
+                        'id' => $subcategory->id,
+                        'name_ar' => $subcategory->name_ar,
+                    ])
+                    ->values()
+                    ->all(),
+            ];
+        })
+        ->all();
 
-        $adminAreas = AdminArea::query()
-            ->select('id', 'name_ar')
-            ->get()
-            ->toArray();
+    $adminAreas = AdminArea::query()
+        ->select('id', 'name_ar')
+        ->get()
+        ->toArray();
 
-        $sectors = array_merge(
-            ['Public', 'private', 'joint'],
-            Place::query()
-                ->whereNotNull('sector')
-                ->distinct()
-                ->orderBy('sector')
-                ->pluck('sector')
-                ->all()
-        );
+$sectors = [
+    ['Public', 'عام'],
+    ['private', 'خاص'],
+    ['joint', 'مشترك'],
+];
 
-        $sectors = array_values(array_unique($sectors));
-        sort($sectors, SORT_STRING);
+    $contactTypes = [
+        ['phone', 'هاتف'],
+        ['mobile', 'موبايل'],
+        ['whatsapp', 'واتساب'],
+        ['email', 'بريد إلكتروني'],
+        ['website', 'موقع إلكتروني'],
+        ['facebook', 'فيسبوك'],
+        ['instagram', 'إنستغرام'],
+        ['telegram', 'تيليغرام'],
+    ];
 
-        return [
-            'categories' => $categories,
-            'admin_areas' => $adminAreas,
-            'sectors' => $sectors,
-        ];
-    }
+    return [
+        'categories' => $categories,
+        'admin_areas' => $adminAreas,
+        'sectors' => $sectors,
+        'contact_types' => $contactTypes,
+    ];
+}
+
 }

@@ -3,51 +3,50 @@
 namespace App\Http\Controllers\Api\General;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\General\Place\PlaceGeoJsonRequest;
 use App\Http\Requests\Api\General\Place\PlaceSectorsRequest;
-use App\Services\General\PlaceService;
-use Illuminate\Http\JsonResponse;
-use App\Http\Resources\PlaceGeoJsonResource;
+use App\Http\Requests\Api\General\Place\PlaceGeojsonRequest;
 use App\Http\Resources\PlaceDetailResource;
+use App\Http\Resources\PlaceFeatureCollection;
+use App\Services\General\PlaceService;
+use Dedoc\Scramble\Attributes\Group;
+use Dedoc\Scramble\Attributes\Response;
+use Illuminate\Http\JsonResponse;
 
+#[Group('Places', description: 'الأماكن والمنشآت ونقاط الاهتمام')]
 class PlaceController extends Controller
 {
-    public function __construct(
-        private readonly PlaceService $service
-    ) {}
+    public function __construct(private readonly PlaceService $service) {}
 
     /**
-     * القطاعات المتاحة ضمن تصنيف فرعي.
+     * نقاط الأماكن للخريطة
+     *
+     * FeatureCollection بصيغة GeoJSON للأماكن الظاهرة، مرتبة بالاسم. (views.list_places_geojson)
      */
-    public function sectors(PlaceSectorsRequest $request): JsonResponse
+    #[Response(400, 'معامل فلترة غير صالح: {اسم المعامل: الرسالة}', type: 'array<string, string>')]
+    public function geojson(PlaceGeojsonRequest $request): PlaceFeatureCollection
     {
-        $filters = $request->validated();
-
-        return response()->json(
-            $this->service->listSectors(
-                trim($filters['subcategory'] ?? ''),
-                trim($filters['category'] ?? '')
-            )
-        );
+        return new PlaceFeatureCollection($this->service->mapPoints($request->query()));
     }
 
     /**
-     * الأماكن بصيغة GeoJSON.
+     * قطاعات تصنيف فرعي
+     *
+     * القطاعات (عام / خاص / مشترك) الموجودة بالأماكن الظاهرة لتصنيف فرعي. (views.list_place_sectors)
      */
-  public function geojson(PlaceGeoJsonRequest $request): PlaceGeoJsonResource
-{
-    return new PlaceGeoJsonResource(
-        $this->service->geojson($request->validated())
-    );
-}
-/**
- * تفاصيل مكان محدد.
- */
-public function show(int $place): PlaceDetailResource
-{
-    return new PlaceDetailResource(
-        $this->service->detail($place)
-    );
-}
+    public function sectors(PlaceSectorsRequest $request): JsonResponse
+    {
+        return response()->json([
+            'results' => $this->service->sectors($request->categorySlug(), $request->subcategorySlug()),
+        ]);
+    }
 
+    /**
+     * بطاقة المنشأة
+     *
+     * التفاصيل الكاملة لمكان ظاهر. 404 إذا مو موجود أو مخفي. (views.get_place_detail)
+     */
+    public function show(int $placeId): PlaceDetailResource
+    {
+        return new PlaceDetailResource($this->service->findVisible($placeId));
+    }
 }

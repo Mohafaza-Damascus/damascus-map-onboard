@@ -3,9 +3,8 @@
 namespace App\Http\Requests\Api\General\Place;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Validator;
 
-class PlaceGeoJsonRequest extends FormRequest
+class PlaceGeojsonRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -13,161 +12,34 @@ class PlaceGeoJsonRequest extends FormRequest
     }
 
     /**
-     * تجهيز قيم Query Parameters قبل التحقق منها.
-     */
-    protected function prepareForValidation(): void
-    {
-        $rawLimit = $this->query('limit', '1500');
-
-        $limit = is_scalar($rawLimit)
-            ? filter_var($rawLimit, FILTER_VALIDATE_INT)
-            : false;
-
-        // مطابقة سلوك Django: القيمة غير الصالحة تعود إلى 1500.
-        if ($limit === false) {
-            $limit = 1500;
-        }
-
-        // مطابقة السلوك القديم: تفعيل المعالم الدائمة عند إرسال 1 فقط.
-        $rawIncludePermanent = $this->query('include_permanent', '0');
-
-        $includePermanent = is_scalar($rawIncludePermanent)
-            && (string) $rawIncludePermanent === '1';
-
-        $this->merge([
-            'limit' => max(1, min($limit, 5000)),
-            'include_permanent' => $includePermanent,
-        ]);
-    }
-
-    /**
-     * قواعد التحقق من معاملات GeoJSON.
+     * القواعد هون لتوثيق المعاملات بـ Swagger فقط. التحقق الفعلي (بنفس رسائل Django)
+     * بـ PlaceFilterService، لأنو Django بيتجاهل بعض القيم الغلط وبيرجّع 400 لغيرها.
+     *
+     * @return array<string, array<int, string>>
      */
     public function rules(): array
     {
         return [
-            'categories' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
-
-            'subcategories' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
-
-            'include_permanent' => [
-                'required',
-                'boolean',
-            ],
-
-            'limit' => [
-                'required',
-                'integer',
-                'between:1,5000',
-            ],
-
-            'category_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-            ],
-
-            'subcategory_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-            ],
-
-            'admin_area_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-            ],
-
-            'is_verified' => [
-                'sometimes',
-                'nullable',
-                'in:true,false',
-            ],
-
-            'search' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
-
-            'bbox' => [
-                'sometimes',
-                'nullable',
-                'string',
-            ],
+            /** slugs التصنيفات الرئيسية مفصولة بفواصل @example healthcare,education */
+            'categories' => ['nullable', 'string'],
+            /** slugs التصنيفات الفرعية مفصولة بفواصل @example public-hospital */
+            'subcategories' => ['nullable', 'string'],
+            /** المعالم الثابتة بتنعرض بطبقة خاصة؛ القيمة 1 بتضمّنها بالنتيجة @example 1 */
+            'include_permanent' => ['nullable', 'string'],
+            /** الحد الأقصى للنقاط (الافتراضي 1500 والأعلى 5000) @example 1500 */
+            'limit' => ['nullable', 'string'],
+            /** معرّف التصنيف الرئيسي */
+            'category_id' => ['nullable', 'string'],
+            /** معرّف التصنيف الفرعي */
+            'subcategory_id' => ['nullable', 'string'],
+            /** معرّف الحي الإداري */
+            'admin_area_id' => ['nullable', 'string'],
+            /** true أو false */
+            'is_verified' => ['nullable', 'string'],
+            /** بحث بالاسم العربي أو الإنجليزي */
+            'search' => ['nullable', 'string'],
+            /** حدود الخريطة: west,south,east,north @example 36.2,33.4,36.4,33.6 */
+            'bbox' => ['nullable', 'string'],
         ];
-    }
-
-    /**
-     * التحقق الإضافي من إحداثيات حدود الخريطة.
-     *
-     * الصيغة المطلوبة:
-     * west,south,east,north
-     */
-    public function withValidator(Validator $validator): void
-    {
-        $validator->after(function (Validator $validator): void {
-            $bbox = $this->query('bbox');
-
-            if ($bbox === null || $bbox === '') {
-                return;
-            }
-
-            // قاعدة string ستتعامل مع النوع غير الصحيح.
-            // نتجنب تمرير قيمة غير نصية إلى explode.
-            if (! is_string($bbox)) {
-                return;
-            }
-
-            $coordinates = array_map(
-                'trim',
-                explode(',', $bbox)
-            );
-
-            if (
-                count($coordinates) !== 4
-                || count(array_filter($coordinates, 'is_numeric')) !== 4
-            ) {
-                $validator->errors()->add(
-                    'bbox',
-                    'حدود غير صالحة'
-                );
-
-                return;
-            }
-
-            [$west, $south, $east, $north] = array_map(
-                'floatval',
-                $coordinates
-            );
-
-            $valid =
-                is_finite($west)
-                && is_finite($south)
-                && is_finite($east)
-                && is_finite($north)
-                && $west >= -180
-                && $east <= 180
-                && $south >= -90
-                && $north <= 90
-                && $west <= $east
-                && $south <= $north;
-
-            if (! $valid) {
-                $validator->errors()->add(
-                    'bbox',
-                    'حدود غير صالحة'
-                );
-            }
-        });
     }
 }

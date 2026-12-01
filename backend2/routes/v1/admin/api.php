@@ -2,20 +2,25 @@
 
 use App\Http\Controllers\Api\Admin\PlaceController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Admin\PlaceMediaUploadController;
 
-Route::prefix('places')->group(function () {
-    // Metadata يجب أن يسبق المسار الديناميكي
+Route::prefix('admin/places')->group(function () {
+
     Route::get('metadata/', [PlaceController::class, 'metadata'])
         ->name('admin.places.metadata');
 
-    Route::get('map/', [PlaceController::class, 'map'])
-        ->name('admin.places.map');
+    Route::get('geojson/', [PlaceController::class, 'map'])
+        ->name('admin.places.geojson');
 
     Route::get('/', [PlaceController::class, 'index'])
         ->name('admin.places.index');
 
     Route::post('/', [PlaceController::class, 'store'])
         ->name('admin.places.store');
+
+    Route::get('{place}/', [PlaceController::class, 'show'])
+        ->whereNumber('place')
+        ->name('admin.places.show');
 
     Route::put('{place}/', [PlaceController::class, 'update'])
         ->whereNumber('place')
@@ -28,4 +33,7 @@ Route::prefix('places')->group(function () {
     Route::delete('{place}/', [PlaceController::class, 'destroy'])
         ->whereNumber('place')
         ->name('admin.places.destroy');
+        
+    Route::post('media/', PlaceMediaUploadController::class)
+    ->name('admin.places.media');
 });
