@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Api;
+namespace App\Http\Requests\Api\Admin\Place;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Admin\PlaceController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\PlaceMediaUploadController;
+use App\Http\Controllers\Api\Admin\MapAssetController;
 
 Route::prefix('admin/places')->group(function () {
 
@@ -33,7 +34,16 @@ Route::prefix('admin/places')->group(function () {
     Route::delete('{place}/', [PlaceController::class, 'destroy'])
         ->whereNumber('place')
         ->name('admin.places.destroy');
-        
+
     Route::post('media/', PlaceMediaUploadController::class)
     ->name('admin.places.media');
 });
+
+Route::get('tiles/damascus/{z}/{x}/{y}', [MapAssetController::class, 'tile'])
+    ->whereNumber('z')
+    ->whereNumber('x')
+    ->whereNumber('y')
+    ->name('damascus_tile');
+
+Route::get('fonts/{fontstack}/{font_range}.pbf', [MapAssetController::class, 'font'])
+    ->name('map_font');

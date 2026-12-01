@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\MediaUploadRequest;
+use App\Http\Requests\Api\Admin\Place\MediaUploadRequest;
 use App\Services\Admin\PlaceMediaUploadService;
 use Illuminate\Http\JsonResponse;
 

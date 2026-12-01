@@ -208,3 +208,9 @@ HTTP Response
 
 **ملاحظة:** تقسيم الملفات إلى مجلدات داخلية هو تنظيم للكود فقط، ولا يعني تغيير مسارات الـ API أو أسماء الـ Endpoints الحالية.
 
+عدلت مكتبة php 
+php --ini
+upload_tmp_dir = "C:\Windows\Temp"
+file_uploads = On
+upload_max_filesize = 20M
+post_max_size = 25M

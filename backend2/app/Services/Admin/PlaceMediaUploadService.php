@@ -43,11 +43,15 @@ class PlaceMediaUploadService
                 .'/'
                 .ltrim($fileUrl, '/');
         }
+        $caption = pathinfo(
+    $file->getClientOriginalName(),
+    PATHINFO_FILENAME
+);
 
         return [
             'file_url' => $fileUrl,
             'media_type' => $extension === 'mp4' ? 'video' : 'image',
-            'caption' => '',
+            'caption' => $caption,
             'is_cover' => $isCover,
         ];
     }
