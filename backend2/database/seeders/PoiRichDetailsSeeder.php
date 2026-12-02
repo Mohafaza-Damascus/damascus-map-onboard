@@ -229,6 +229,10 @@ class PoiRichDetailsSeeder extends Seeder
 
                 $this->updatePlace($place, $data);
                 $this->saveContacts($place, $data['contacts'] ?? []);
+
+                if (! empty($data['legacy_short_number'])) {
+                    $this->saveContacts($place, ['phone' => $data['legacy_short_number']]);
+                }
                 $this->saveMedia($place, $data['media'] ?? []);
 
                 $updated++;
