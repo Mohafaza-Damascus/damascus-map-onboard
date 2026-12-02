@@ -10,7 +10,6 @@ use App\Http\Requests\Api\Admin\Place\UpdatePlaceRequest;
 use App\Http\Resources\PlaceAdminResource;
 use App\Services\Admin\PlaceService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class PlaceController extends Controller
 {

@@ -11,11 +11,27 @@ class PlaceSectorsRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, array<int, string>>
+     */
     public function rules(): array
     {
         return [
-            'subcategory' => ['sometimes', 'nullable', 'string'],
-            'category' => ['sometimes', 'nullable', 'string'],
+            /** slug التصنيف الرئيسي @example healthcare */
+            'category' => ['nullable', 'string'],
+            /** slug التصنيف الفرعي (بدونو الرد فاضي) @example public-hospital */
+            'subcategory' => ['nullable', 'string'],
         ];
+    }
+
+    // القيم بتوصل مقصوصة (TrimStrings)، والفاضي null: نفس request.GET.get(key, '').strip()
+    public function categorySlug(): string
+    {
+        return (string) $this->query('category', '');
+    }
+
+    public function subcategorySlug(): string
+    {
+        return (string) $this->query('subcategory', '');
     }
 }

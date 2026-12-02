@@ -3,12 +3,22 @@
 namespace App\Models;
 
 use App\Support\SearchIndex;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Place extends Model
 {
+    use HasFactory;
+
+    /** تسميات القطاعات (sector_label بـ Django) */
+    private const SECTOR_LABELS = [
+        'public' => 'قطاع عام / حكومي',
+        'private' => 'قطاع خاص',
+        'joint' => 'قطاع مشترك',
+    ];
+
     protected $table = 'places';
 
     protected $fillable = [
@@ -89,5 +99,25 @@ class Place extends Model
     public function getCategoryAttribute(): ?Category
     {
         return $this->subCategory?->category;
+    }
+
+    public static function sectorLabelFor(string $sector): string
+    {
+        return self::SECTOR_LABELS[mb_strtolower($sector)] ?? $sector;
+    }
+
+    public function getSectorLabelAttribute(): string
+    {
+        return self::sectorLabelFor($this->sector);
+    }
+
+    /**
+     * ساعات العمل ككائن JSON، حتى يرجع {} مو [] لما تكون فاضية (مثل Django).
+     */
+    public function openingHoursForApi(): object
+    {
+        $decoded = json_decode((string) ($this->getAttributes()['opening_hours'] ?? '{}'));
+
+        return is_object($decoded) ? $decoded : (object) [];
     }
 }
