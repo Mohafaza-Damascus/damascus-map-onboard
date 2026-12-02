@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+class BRouterService
+{
+    public function calculateCarRoute(array $waypoints): array
+    {
+        if (count($waypoints) < 2) {
+            throw new HttpException(
+                422,
+                'يجب تحديد نقطتي بداية ونهاية على الأقل.'
+            );
+        }
+
+        $points = [];
+
+        foreach ($waypoints as $point) {
+            if (! is_array($point)
+                || ! isset($point['lon'], $point['lat'])
+                || ! is_numeric($point['lon'])
+                || ! is_numeric($point['lat'])) {
+                throw new HttpException(
+                    422,
+                    'كل نقطة يجب أن تحتوي على lon وlat صالحين.'
+                );
+            }
+
+            $lon = (float) $point['lon'];
+            $lat = (float) $point['lat'];
+
+            if (
+                ! is_finite($lon)
+                || ! is_finite($lat)
+                || $lon < -180
+                || $lon > 180
+                || $lat < -90
+                || $lat > 90
+            ) {
+                throw new HttpException(
+                    422,
+                    'إحداثيات إحدى النقاط غير صالحة.'
+                );
+            }
+
+            $points[] = "{$lon},{$lat}";
+        }
+
+        $baseUrl = rtrim(
+            config('services.brouter.url'),
+            '/'
+        );
+
+        try {
+            $response = Http::acceptJson()
+                ->timeout(config('services.brouter.timeout', 30))
+                ->get("{$baseUrl}/brouter", [
+                    'lonlats' => implode('|', $points),
+                    'profile' => 'car-eco',
+                    'alternativeidx' => 0,
+                    'format' => 'geojson',
+                ]);
+        } catch (ConnectionException $exception) {
+            throw new HttpException(
+                503,
+                'خدمة التوجيه غير متاحة.',
+                $exception
+            );
+        }
+
+        if (in_array($response->status(), [400, 404], true)) {
+            throw new HttpException(
+                422,
+                'لم يُعثر على مسار قابل للقيادة.'
+            );
+        }
+
+        if (! $response->successful()) {
+            throw new HttpException(
+                502,
+                'تعذّر حساب المسار بواسطة BRouter.'
+            );
+        }
+
+        $payload = $response->json();
+
+        if (
+            ! is_array($payload)
+            || empty($payload['features'])
+            || ! isset($payload['features'][0])
+        ) {
+            throw new HttpException(
+                422,
+                'لم يُعثر على مسار صالح.'
+            );
+        }
+
+        $feature = $payload['features'][0];
+
+        $geometry = $feature['geometry'] ?? null;
+        $coordinates = $geometry['coordinates'] ?? null;
+        $properties = $feature['properties'] ?? [];
+
+        $distance = $properties['track-length'] ?? null;
+        $duration = $properties['total-time'] ?? null;
+
+        if (
+            ($geometry['type'] ?? null) !== 'LineString'
+            || ! is_array($coordinates)
+            || count($coordinates) < 2
+            || ! is_numeric($distance)
+            || ! is_numeric($duration)
+        ) {
+            throw new HttpException(
+                502,
+                'استجابة محرك التوجيه غير صالحة.'
+            );
+        }
+
+        $cleanCoordinates = [];
+
+        foreach ($coordinates as $coordinate) {
+            if (
+                ! is_array($coordinate)
+                || count($coordinate) < 2
+                || ! is_numeric($coordinate[0])
+                || ! is_numeric($coordinate[1])
+                || ! is_finite((float) $coordinate[0])
+                || ! is_finite((float) $coordinate[1])
+            ) {
+                throw new HttpException(
+                    502,
+                    'إحداثيات المسار الناتجة غير صالحة.'
+                );
+            }
+
+            $cleanCoordinates[] = [
+                (float) $coordinate[0],
+                (float) $coordinate[1],
+            ];
+        }
+
+        $distance = (float) $distance;
+        $duration = (float) $duration;
+
+        if (
+            ! is_finite($distance)
+            || ! is_finite($duration)
+            || $distance < 0
+            || $duration < 0
+        ) {
+            throw new HttpException(
+                502,
+                'بيانات المسافة أو الزمن الناتجة غير صالحة.'
+            );
+        }
+
+        return [
+            'geometry' => [
+                'type' => 'LineString',
+                'coordinates' => $cleanCoordinates,
+            ],
+            'distance_m' => $distance,
+            'duration_s' => $duration,
+            'snapped_start' => $cleanCoordinates[0],
+            'snapped_end' => $cleanCoordinates[
+                count($cleanCoordinates) - 1
+            ],
+            'instructions' => [],
+        ];
+    }
+}

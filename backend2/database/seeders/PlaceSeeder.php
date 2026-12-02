@@ -25,6 +25,7 @@ class PlaceSeeder extends Seeder
         'skipped_missing_coordinates' => 0,
         'skipped_invalid_coordinates' => 0,
         'skipped_unmapped' => 0,
+        'skipped_outside_bounds' => 0,
     ];
 
     public function run(): void
@@ -112,14 +113,15 @@ class PlaceSeeder extends Seeder
         return [$coordinates[0], $coordinates[1]];
     }
 
-    private function row(
+        private function row(
         string $title,
         mixed $latitude,
         mixed $longitude,
         ?string $category,
         ?string $subcategory,
         array $attributes = [],
-        ?string $legacyTitle = null
+        ?string $legacyTitle = null,
+        bool $skipOutsideBounds = false
     ): array {
         return [
             'title' => $title,
@@ -129,19 +131,15 @@ class PlaceSeeder extends Seeder
             'subcategory' => $subcategory,
             'attributes' => $attributes,
             'legacy_title' => $legacyTitle,
+            'skip_outside_bounds' => $skipOutsideBounds,
         ];
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Coordinates and categories
-    |--------------------------------------------------------------------------
-    */
 
     private function validCoordinates(
         mixed $latitude,
         mixed $longitude,
-        string $title
+        string $title,
+        bool $skipOutside = false
     ): ?array {
         if (
             $latitude === null ||
@@ -175,6 +173,12 @@ class PlaceSeeder extends Seeder
             $longitude <= $bounds['longitude']['max'];
 
         if (! $valid) {
+            // الصحة: Django بيتخطى (outside += 1)، وباقي الـ seeders بترمي خطأ
+            if ($skipOutside) {
+                $this->stats['skipped_outside_bounds']++;
+                return null;
+            }
+
             throw new RuntimeException(
                 "Coordinates outside Damascus bounds: {$title} ({$latitude}, {$longitude})"
             );
@@ -240,10 +244,11 @@ class PlaceSeeder extends Seeder
                 continue;
             }
 
-            $coordinates = $this->validCoordinates(
+                        $coordinates = $this->validCoordinates(
                 $row['latitude'],
                 $row['longitude'],
-                $row['title']
+                $row['title'],
+                $row['skip_outside_bounds']
             );
 
             if ($coordinates === null) {
@@ -329,7 +334,7 @@ class PlaceSeeder extends Seeder
         string $type,
         mixed $value
     ): void {
-        if (! is_string($value) || trim($value) === '') {
+        if (! is_string($value) || $value === '') {
             return;
         }
 
@@ -340,8 +345,8 @@ class PlaceSeeder extends Seeder
 
         CommunicationInfo::firstOrCreate([
             'place_id' => $place->id,
-            'type' => mb_strtolower($type),
-            'value' => trim($value),
+            'type' => $type,
+            'value' => $value,
         ]);
     }
 
@@ -621,8 +626,8 @@ class PlaceSeeder extends Seeder
                 'police-stations',
                 [
                     'sector' => '',
-                    'is_visible' => true,
-                    'is_verified' => false,
+                    // 'is_visible' => true,
+                    // 'is_verified' => false,
                 ]
             );
         });
@@ -664,16 +669,28 @@ class PlaceSeeder extends Seeder
             }
         );
     }
+    private function readSource(string $filename): string
+    {
+        $data = json_decode(
+            File::get($this->dataPath . DIRECTORY_SEPARATOR . $filename),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
 
+        return (string) ($data['source'] ?? '');
+    }
     /*
     |--------------------------------------------------------------------------
     | Cultural directorate
     |--------------------------------------------------------------------------
     */
 
-    private function importCulturalDirectorate(): void
+        private function importCulturalDirectorate(): void
     {
-        $this->importRows('cultural_directorate.json', function ($entry) {
+        $source = $this->readSource('cultural_directorate.json');
+
+        $this->importRows('cultural_directorate.json', function ($entry) use ($source) {
             $subcategory = match ($entry['subcategory']) {
                 'directorate' => [
                     'damascus-governorate',
@@ -700,12 +717,10 @@ class PlaceSeeder extends Seeder
                 return null;
             }
 
-            $description = $this->joinParts([
+                        $description = $this->joinParts([
                 $entry['services'] ?? '',
                 $entry['notes'] ?? '',
-                ! empty($entry['page'])
-                    ? "الصفحة: {$entry['page']}"
-                    : '',
+                "المصدر: {$source} — الصفحة {$entry['page']}.",
             ]);
 
             return $this->row(
@@ -809,7 +824,7 @@ class PlaceSeeder extends Seeder
                 ]);
             }
 
-            return $this->row(
+                        return $this->row(
                 $entry['name'],
                 $entry['latitude'] ?? null,
                 $entry['longitude'] ?? null,
@@ -823,9 +838,10 @@ class PlaceSeeder extends Seeder
                     'sector' => $sector,
                     '_contacts' => [
                         'phone' => $entry['phone'] ?? '',
-                        'email' => $entry['email'] ?? '',
                     ],
-                ]
+                ],
+                null,
+                true
             );
         });
     }
@@ -864,7 +880,7 @@ class PlaceSeeder extends Seeder
             );
 
             preg_match(
-                '/الموقع:\s*([^\s]+)/u',
+                '/الموقع:\s*([^\s\x{e002}]+)/u',
                 $contact,
                 $websiteMatch
             );
