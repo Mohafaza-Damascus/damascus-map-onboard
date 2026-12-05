@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             PlaceSeeder::class,
             AdditionalPlacesSeeder::class,
             PoiRichDetailsSeeder::class,
+            RoutingGraphSeeder::class,
         ]);
     }
 }

@@ -11,7 +11,7 @@ class AdminAreaSeeder extends Seeder
 {
     public function run(): void
     {
-        $path = database_path('data/damascus_admin_areas.geojson');
+        $path = database_path('seeders/data/damascus_admin_areas.geojson');
 
         if (! is_file($path)) {
             $this->command->error("GeoJSON file not found: {$path}");

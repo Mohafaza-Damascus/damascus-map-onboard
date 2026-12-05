@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Api\App;
+namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Admin\Place\MediaUploadRequest;
@@ -14,7 +14,7 @@ class PlaceSubmissionMediaUploadController extends Controller
     ) {}
 
     public function __invoke(MediaUploadRequest $request): JsonResponse
-    {        
+    {
         $result = $this->mediaUploadService->upload(
             $request->file('file'),
             $request->boolean('is_cover'),

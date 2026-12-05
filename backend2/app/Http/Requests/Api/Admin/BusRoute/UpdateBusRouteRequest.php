@@ -30,22 +30,38 @@ class UpdateBusRouteRequest extends FormRequest
             ],
 
             // Accept the old API key or the new one.
-            'price' => [
-                'sometimes',
-                'prohibited_with:new_price',
-                'required',
-                'numeric',
-                'min:0',
-                'decimal:0,2',
-            ],
+            // 'price' => [
+            //     'sometimes',
+            //     'prohibited_with:new_price',
+            //     'required',
+            //     'numeric',
+            //     'min:0',
+            //     'decimal:0,2',
+            // ],
 
-            'new_price' => [
-                'sometimes',
-                'required',
-                'numeric',
-                'min:0',
-                'decimal:0,2',
-            ],
+            // 'new_price' => [
+            //     'sometimes',
+            //     'required',
+            //     'numeric',
+            //     'min:0',
+            //     'decimal:0,2',
+            // ],
+            'price' => [
+    'sometimes',
+    'required_without:new_price',
+    'prohibits:new_price',
+    'numeric',
+    'min:0',
+    'decimal:0,2',
+],
+
+'new_price' => [
+    'sometimes',
+    'required_without:price',
+    'numeric',
+    'min:0',
+    'decimal:0,2',
+],
 
             // old_price is managed internally by BusService.
             'old_price' => [
@@ -96,7 +112,7 @@ class UpdateBusRouteRequest extends FormRequest
 
             'color.regex' => 'لون الباص يجب أن يكون بصيغة #RRGGBB.',
 
-            'price.prohibited_with' => 'أرسل price أو new_price وليس الاثنين معاً.',
+            // 'price.prohibited_with' => 'أرسل price أو new_price وليس الاثنين معاً.',
             'price.numeric' => 'السعر يجب أن يكون رقماً صالحاً.',
             'new_price.numeric' => 'السعر يجب أن يكون رقماً صالحاً.',
             'price.min' => 'السعر يجب أن يكون صفراً أو أكبر.',

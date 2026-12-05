@@ -6,8 +6,8 @@ use App\Http\Controllers\Api\General\CategoryController;
 use App\Http\Controllers\Api\General\StreetController;
 use App\Http\Controllers\Api\General\PlaceController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\App\PlaceSubmissionMediaUploadController;
-use App\Http\Controllers\Api\App\PlaceSubmissionController;
+use App\Http\Controllers\Api\App\TransitController;
+
 Route::get('admin-areas/', [AdminAreaController::class, 'index'])
     ->name('admin_areas_geojson');
 
@@ -30,33 +30,12 @@ Route::get('places/{place_id}/', [PlaceController::class, 'show'])
     ->whereNumber('place_id')
     ->name('place_detail');
 
-Route::post('place-submissions/media/', PlaceSubmissionMediaUploadController::class)
-    ->middleware('throttle:20,60')
-    ->name('app.place-submissions.media');
+Route::get('/transit/lines/', [TransitController::class, 'lines'])
+    ->name('transit.lines');
 
-    Route::prefix('place-submissions')->group(function () {
-    Route::get('metadata/', [PlaceSubmissionController::class, 'metadata'])
-        ->name('app.place-submissions.metadata');
+Route::get('/transit/all-routes-geojson/', [TransitController::class, 'allRoutesGeoJson'])
+    ->name('transit.all-routes-geojson');
 
-    Route::post('/', [PlaceSubmissionController::class, 'store'])
-        ->middleware('throttle:60,60')
-        ->name('app.place-submissions.store');
-
-    Route::get('places/', [PlaceSubmissionController::class, 'index'])
-        ->name('app.place-submissions.index');
-
-    Route::get('places/{place}/', [PlaceSubmissionController::class, 'show'])
-        ->whereNumber('place')
-        ->middleware('throttle:60,60')
-        ->name('app.place-submissions.show');
-
-    Route::put('places/{place}/', [PlaceSubmissionController::class, 'update'])
-        ->whereNumber('place')
-        ->middleware('throttle:60,60')
-        ->name('app.place-submissions.update');
-
-    Route::patch('places/{place}/', [PlaceSubmissionController::class, 'update'])
-        ->whereNumber('place')
-        ->middleware('throttle:60,60')
-        ->name('app.place-submissions.partial-update');
-});
+Route::get('/transit/routes/{routeId}/', [TransitController::class, 'routeGeoJson'])
+    ->whereNumber('routeId')
+    ->name('transit.routes.show');

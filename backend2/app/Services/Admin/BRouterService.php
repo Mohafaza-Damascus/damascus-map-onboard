@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Admin;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -64,13 +64,20 @@ class BRouterService
                     'alternativeidx' => 0,
                     'format' => 'geojson',
                 ]);
-        } catch (ConnectionException $exception) {
-            throw new HttpException(
-                503,
-                'خدمة التوجيه غير متاحة.',
-                $exception
-            );
-        }
+        }  catch (ConnectionException $exception) {
+    $message = strtolower($exception->getMessage());
+
+    $isTimeout = str_contains($message, 'timed out')
+        || str_contains($message, 'timeout');
+
+    throw new HttpException(
+        $isTimeout ? 504 : 503,
+        $isTimeout
+            ? 'انتهت مهلة الاتصال بخدمة التوجيه.'
+            : 'خدمة التوجيه غير متاحة.',
+        $exception
+    );
+}
 
         if (in_array($response->status(), [400, 404], true)) {
             throw new HttpException(
@@ -166,10 +173,6 @@ class BRouterService
             ],
             'distance_m' => $distance,
             'duration_s' => $duration,
-            'snapped_start' => $cleanCoordinates[0],
-            'snapped_end' => $cleanCoordinates[
-                count($cleanCoordinates) - 1
-            ],
             'instructions' => [],
         ];
     }
