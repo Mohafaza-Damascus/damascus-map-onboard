@@ -450,7 +450,8 @@ SQL;
 
     private function executeImport(string $sqlFile): void
     {
-        $connection = config('database.connections.pgsql');
+        // $connection = config('database.connections.pgsql');
+        $connection = DB::connection()->getConfig();
 
         if (!$connection) {
             throw new RuntimeException(

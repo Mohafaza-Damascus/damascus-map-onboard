@@ -90,6 +90,15 @@ class TransitLinesSeeder extends Seeder
 
                     $alignedGeometry = $aligned['geometry'];
 
+                    $this->command?->line(sprintf(
+    '%s | %s | matched: %d%% | mean shift: %.1fm | max shift: %.1fm',
+    $group['name'],
+    $direction,
+    $aligned['stats']['matched_pct'],
+    $aligned['stats']['mean_shift_m'],
+    $aligned['stats']['max_shift_m']
+));
+
                     $distance = $this->calculateLength(
                         $alignedGeometry['coordinates']
                     );

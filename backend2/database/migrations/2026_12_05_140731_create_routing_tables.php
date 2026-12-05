@@ -7,6 +7,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        DB::statement('CREATE EXTENSION IF NOT EXISTS postgis');
+        DB::statement('CREATE EXTENSION IF NOT EXISTS pgrouting');
+
         // 1. Routing nodes
         DB::statement(<<<'SQL'
             CREATE TABLE routing_nodes (
@@ -149,7 +152,7 @@ return new class extends Migration
 
         // Spatial indexes
         DB::statement('CREATE INDEX routing_nodes_geom_gix ON routing_nodes USING GIST (geom)');
-        DB::statement('CREATE INDEX routing_edges_geom_gix ON routing_edges USING GIST (geom)');
+        DB::statement('CREATE INDEX routing_edges_geography_gix ON routing_edges USING GIST ((geom::geography))');
         DB::statement('CREATE INDEX routing_boarding_points_geom_gix ON routing_boarding_points USING GIST (geom)');
 
         // Routing indexes
@@ -157,7 +160,6 @@ return new class extends Migration
         DB::statement('CREATE INDEX routing_edges_target_idx ON routing_edges (target)');
         DB::statement('CREATE INDEX routing_edges_type_idx ON routing_edges (edge_type)');
         DB::statement('CREATE INDEX routing_edges_bus_route_idx ON routing_edges (bus_route_id) WHERE bus_route_id IS NOT NULL');
-        DB::statement('CREATE INDEX routing_boarding_points_route_idx ON routing_boarding_points (bus_route_id, sequence_index)');
         DB::statement('CREATE INDEX routing_car_transitions_edge_direction_idx ON routing_car_transitions (edge_id, direction)');
     }
 
