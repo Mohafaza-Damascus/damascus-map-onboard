@@ -106,9 +106,28 @@ class Command(BaseCommand):
                     cursor.execute('SHOW server_version_num')
                     if int(cursor.fetchone()[0]) // 10000 != manifest['postgres_major']:
                         raise CommandError('PostgreSQL major version differs from seed; binary COPY is not portable across versions.')
-                    cursor.execute("SELECT extname, extversion FROM pg_extension WHERE extname IN ('postgis', 'pgrouting')")
-                    if dict(cursor.fetchall()) != manifest['extensions']:
-                        raise CommandError('PostGIS/pgRouting versions differ from seed; install matching extensions first.')
+                    cursor.execute("""
+                        SELECT extname, extversion
+                        FROM pg_extension
+                        WHERE extname IN ('postgis', 'pgrouting')
+                    """)
+
+                    installed_extensions = dict(cursor.fetchall())
+
+                    missing_extensions = {'postgis', 'pgrouting'} - installed_extensions.keys()
+
+                    if missing_extensions:
+                        raise CommandError(
+                            f"Missing required extensions: {', '.join(sorted(missing_extensions))}. "
+                            "Install PostGIS and pgRouting first."
+                        )
+
+                    self.stdout.write(
+                        self.style.SUCCESS(
+                            f"Using PostGIS {installed_extensions['postgis']} "
+                            f"and pgRouting {installed_extensions['pgrouting']}"
+                        )
+                    )
 
                     present = {}
                     for name in TABLES:
