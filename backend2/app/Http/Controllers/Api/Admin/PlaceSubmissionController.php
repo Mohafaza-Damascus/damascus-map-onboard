@@ -1,12 +1,13 @@
 <?php
 
-namespace App\Http\Controllers\Api\App;
+namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\App\PlaceSubmission\StorePlaceSubmissionRequest;
-use App\Http\Requests\Api\App\PlaceSubmission\UpdatePlaceSubmissionRequest;
+use Illuminate\Support\Facades\Response;
+use App\Http\Requests\Api\Admin\PlaceSubmission\StorePlaceSubmissionRequest;
+use App\Http\Requests\Api\Admin\PlaceSubmission\UpdatePlaceSubmissionRequest;
 use App\Http\Resources\PlaceAdminResource;
-use App\Services\App\PlaceSubmissionService;
+use App\Services\Admin\PlaceSubmissionService;
 use App\Http\Requests\Api\Admin\Place\IndexPlaceRequest;
 
 class PlaceSubmissionController extends Controller
@@ -21,7 +22,7 @@ class PlaceSubmissionController extends Controller
      */
     public function metadata()
     {
-        return response()->json(
+        return Response::json(
             $this->placeSubmissionService->metadata()
         );
     }
@@ -35,7 +36,7 @@ class PlaceSubmissionController extends Controller
         $request->validated()
     );
 
-    return response()->json([
+    return Response::json([
         'count' => $places->total(),
         'next' => $places->nextPageUrl(),
         'previous' => $places->previousPageUrl(),
@@ -53,7 +54,7 @@ class PlaceSubmissionController extends Controller
             $request->validated()
         );
 
-        return response()->json(
+        return Response::json(
             (new PlaceAdminResource($place))->resolve($request),
             201
         );
@@ -66,7 +67,7 @@ class PlaceSubmissionController extends Controller
     {
         $result = $this->placeSubmissionService->show($place);
 
-        return response()->json(
+        return Response::json(
             (new PlaceAdminResource($result))->resolve(request())
         );
     }
@@ -83,7 +84,7 @@ class PlaceSubmissionController extends Controller
             $request->validated()
         );
 
-        return response()->json(
+        return Response::json(
             (new PlaceAdminResource($result))->resolve($request)
         );
     }

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Api\App\PlaceSubmission;
+namespace App\Http\Requests\Api\Admin\PlaceSubmission;
 
 use App\Support\ContactValueValidator;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -43,8 +43,8 @@ class UpdatePlaceSubmissionRequest extends FormRequest
 
         return [
             'title_ar' => ['sometimes', 'required', 'string', 'max:255'],
-            'title_en' => ['sometimes', 'string', 'max:255'],
-            'description' => ['sometimes', 'string'],
+            'title_en' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'description' => ['sometimes', 'nullable', 'string'],
 
             'sub_category_id' => [
                 'sometimes',

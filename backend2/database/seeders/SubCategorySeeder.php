@@ -13,7 +13,7 @@ class SubCategorySeeder extends Seeder
 {
     public function run(): void
     {
-        $path = database_path('data/categories.json');
+        $path = database_path('seeders/data/categories.json');
 
         if (! File::exists($path)) {
             throw new RuntimeException(

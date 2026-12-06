@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\App;
+namespace App\Services\Admin;
 
 use App\Models\Place;
 use App\Services\Admin\PlaceService;

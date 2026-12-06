@@ -101,6 +101,8 @@ class PlaceService
 
             // Django يجعل القيمة الافتراضية false عند الإنشاء.
             $data['is_verified'] ??= false;
+            $data['title_en'] = $data['title_en'] ?? '';
+            $data['description'] = $data['description'] ?? '';
 
             $place = Place::create($data);
 
@@ -114,39 +116,47 @@ class PlaceService
     /**
      * تعديل مكان موجود.
      */
-    public function update(int $placeId, array $data): Place
-    {
-        return DB::transaction(function () use ($placeId, $data): Place {
-            $place = Place::findOrFail($placeId);
+public function update(int $placeId, array $data): Place
+{
+    return DB::transaction(function () use ($placeId, $data): Place {
+        $place = Place::findOrFail($placeId);
 
-            $contacts = $data['communication_info'] ?? null;
-            $media = $data['media'] ?? null;
+        $contacts = $data['communication_info'] ?? null;
+        $media = $data['media'] ?? null;
 
-            $hasContacts = array_key_exists('communication_info', $data);
-            $hasMedia = array_key_exists('media', $data);
+        $hasContacts = array_key_exists('communication_info', $data);
+        $hasMedia = array_key_exists('media', $data);
 
-            unset(
-                $data['communication_info'],
-                $data['media']
-            );
+        unset(
+            $data['communication_info'],
+            $data['media']
+        );
 
-            if ($data !== []) {
-                $place->update($data);
-            }
+        // تحويل null إلى نص فارغ لأن الحقول في قاعدة البيانات NOT NULL.
+        if (array_key_exists('title_en', $data)) {
+            $data['title_en'] = $data['title_en'] ?? '';
+        }
 
-            // لا نستبدل البيانات إلا إذا أُرسلت المصفوفة.
-            if ($hasContacts) {
-                $this->syncContacts($place, $contacts);
-            }
+        if (array_key_exists('description', $data)) {
+            $data['description'] = $data['description'] ?? '';
+        }
 
-            if ($hasMedia) {
-                $this->syncMedia($place, $media);
-            }
+        if ($data !== []) {
+            $place->update($data);
+        }
 
-            return $this->loadPlaceRelations($place);
-        });
-    }
+        // لا نستبدل البيانات إلا إذا أُرسلت المصفوفة.
+        if ($hasContacts) {
+            $this->syncContacts($place, $contacts);
+        }
 
+        if ($hasMedia) {
+            $this->syncMedia($place, $media);
+        }
+
+        return $this->loadPlaceRelations($place);
+    });
+}
     /**
      * عرض تفاصيل مكان.
      */
@@ -173,7 +183,7 @@ class PlaceService
     /**
      * الفلاتر المشتركة بين القائمة والخريطة.
      */
-   
+
 private function filteredQuery(array $params): Builder
 {
     $query = Place::query();
@@ -277,7 +287,7 @@ private function filteredQuery(array $params): Builder
     /**
      * بيانات التصنيفات والمناطق والقطاعات.
      */
-    
+
 public function metadata(): array
 {
     $categories = Category::query()

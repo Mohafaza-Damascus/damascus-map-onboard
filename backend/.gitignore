@@ -17,3 +17,5 @@ data/samples/
 
 # One-off scripts and temporary tools (keep local, do not push to git)
 *.bak
+
+config/

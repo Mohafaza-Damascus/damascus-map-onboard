@@ -28,21 +28,36 @@ class StoreBusRequest extends FormRequest
             ],
 
             // Support both old API key and new key.
-            'price' => [
-                'required_without:new_price',
-                'prohibited_with:new_price',
-                'numeric',
-                'min:0',
-                'decimal:0,2',
-            ],
+            // 'price' => [
+            //     'required_without:new_price',
+            //     'prohibited_with:new_price',
+            //     'numeric',
+            //     'min:0',
+            //     'decimal:0,2',
+            // ],
 
-            'new_price' => [
-                'required_without:price',
-                'numeric',
-                'min:0',
-                'decimal:0,2',
-            ],
+            // 'new_price' => [
+            //     'required_without:price',
+            //     'numeric',
+            //     'min:0',
+            //     'decimal:0,2',
+            // ],
+'price' => [
+    'sometimes',
+    'required_without:new_price',
+    'prohibits:new_price',
+    'numeric',
+    'min:0',
+    'decimal:0,2',
+],
 
+'new_price' => [
+    'sometimes',
+    'required_without:price',
+    'numeric',
+    'min:0',
+    'decimal:0,2',
+],
             // First route fields
             'direction' => [
                 'required',
@@ -83,8 +98,8 @@ class StoreBusRequest extends FormRequest
             'color.regex' => 'لون الباص يجب أن يكون بصيغة #RRGGBB.',
 
             'price.required_without' => 'سعر الباص مطلوب.',
-            'new_price.required_without' => 'سعر الباص مطلوب.',
-            'price.prohibited_with' => 'أرسل price أو new_price وليس الاثنين معاً.',
+            // 'new_price.required_without' => 'سعر الباص مطلوب.',
+            // 'price.prohibited_with' => 'أرسل price أو new_price وليس الاثنين معاً.',
             'price.numeric' => 'السعر يجب أن يكون رقماً صالحاً.',
             'new_price.numeric' => 'السعر يجب أن يكون رقماً صالحاً.',
             'price.min' => 'السعر يجب أن يكون صفراً أو أكبر.',

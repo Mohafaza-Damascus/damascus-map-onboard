@@ -19,7 +19,8 @@ PROJECT_ROOT = BASE_DIR.parent
 
 if os.name == 'nt':
     _postgis_bin = Path(os.environ.get('POSTGIS_DLL_DIR', r'C:\Program Files\PostgreSQL\18\bin'))
-    GDAL_LIBRARY_PATH = str(_postgis_bin / 'libgdal-35.dll')
+    # GDAL_LIBRARY_PATH = str(_postgis_bin / 'libgdal-35.dll')
+    GDAL_LIBRARY_PATH = r"C:\OSGeo4W\bin\gdal313.dll"
     GEOS_LIBRARY_PATH = str(_postgis_bin / 'libgeos_c.dll')
 
 MBTILES_PATH = PROJECT_ROOT / 'brouter' / 'damascus_2026.mbtiles'

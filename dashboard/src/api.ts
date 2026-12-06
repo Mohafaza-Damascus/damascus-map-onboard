@@ -32,10 +32,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
-export const getRoutes = () => request<RouteSummary[]>('/admin/routes')
+export const getRoutes = async (): Promise<RouteSummary[]> => {
+  const response = await request<{ data: RouteSummary[] }>('/admin/routes')
 
-export const getMapRoutes = () => request<MapRoute[]>('/admin/routes/map')
+  return response.data
+}
+export const getMapRoutes = async (): Promise<MapRoute[]> => {
+  const response = await request<{ data: MapRoute[] }>('/admin/routes/map')
 
+  return response.data
+}
 export const calculateRoute = (points: LngLat[]) =>
   request<CalculatedRoute>('/admin/routes/brouter-waypoints', {
     method: 'POST',

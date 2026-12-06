@@ -13,7 +13,7 @@ class StreetSeeder extends Seeder
 {
     public function run(): void
     {
-        $path = database_path('data/damascus_streets.geojson');
+        $path = database_path('seeders/data/damascus_streets.geojson');
 
         if (! is_file($path)) {
             $this->command->error("GeoJSON file not found: {$path}");

@@ -20,6 +20,9 @@ class DatabaseSeeder extends Seeder
             PlaceSeeder::class,
             AdditionalPlacesSeeder::class,
             PoiRichDetailsSeeder::class,
+            // Routing network must be imported before transit lines.
+            RoutingGraphSeeder::class,
+            TransitLinesSeeder::class,
         ]);
     }
 }

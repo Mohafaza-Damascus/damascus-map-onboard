@@ -29,7 +29,7 @@ class PermanentLandmarkSeeder extends Seeder
 
     public function run(): void
     {
-        $path = database_path('data/permanent_landmarks.geojson');
+        $path = database_path('seeders/data/permanent_landmarks.geojson');
 
         if (! File::exists($path)) {
             throw new RuntimeException("Landmarks file not found: {$path}");

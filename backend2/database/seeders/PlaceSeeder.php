@@ -30,7 +30,7 @@ class PlaceSeeder extends Seeder
 
     public function run(): void
     {
-        $this->dataPath = database_path('data/places');
+        $this->dataPath = database_path('seeders/data/places');
 
         if (! File::isDirectory($this->dataPath)) {
             throw new RuntimeException(

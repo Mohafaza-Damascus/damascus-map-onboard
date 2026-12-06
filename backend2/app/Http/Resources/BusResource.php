@@ -12,19 +12,10 @@ class BusResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'name_en' => '',
-            'code' => (string) $this->id,
             'color' => $this->color,
-
             'old_price' => $this->old_price,
             'new_price' => $this->new_price,
-            'price' => $this->new_price,
-
             'is_active' => $this->is_active,
-
-            'routes' => BusRouteResource::collection(
-                $this->whenLoaded('routes')
-            ),
         ];
     }
 }
