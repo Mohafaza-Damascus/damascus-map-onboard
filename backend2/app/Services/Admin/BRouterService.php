@@ -181,21 +181,26 @@ public function calculateWalkingRoute(array $start, array $end): array
 {
     $points = [];
 
-    foreach ([$start, $end] as $point) {
-        if (
-            ! is_array($point) ||
-            ! isset($point['lon'], $point['lat']) ||
-            ! is_numeric($point['lon']) ||
-            ! is_numeric($point['lat'])
-        ) {
-            throw new HttpException(
-                422,
-                'إحداثيات البداية أو النهاية غير صالحة.'
-            );
-        }
+foreach ([$start, $end] as $point) {
+    if (! is_array($point)) {
+        throw new HttpException(
+            422,
+            'إحداثيات البداية أو النهاية غير صالحة.'
+        );
+    }
 
-        $lon = (float) $point['lon'];
-        $lat = (float) $point['lat'];
+    $lonValue = $point['lon'] ?? $point[0] ?? null;
+    $latValue = $point['lat'] ?? $point[1] ?? null;
+
+    if (! is_numeric($lonValue) || ! is_numeric($latValue)) {
+        throw new HttpException(
+            422,
+            'إحداثيات البداية أو النهاية غير صالحة.'
+        );
+    }
+
+    $lon = (float) $lonValue;
+    $lat = (float) $latValue;
 
         if (
             ! is_finite($lon) ||

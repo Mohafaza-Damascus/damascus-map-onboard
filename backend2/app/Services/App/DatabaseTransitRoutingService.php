@@ -439,12 +439,13 @@ foreach ($endCandidates as $candidate) {
                 }
 
                 $selected[] = [
-                    'route_id' => $routeId,
-                    'index' => $index,
-                    'lon' => $coordinate[0],
-                    'lat' => $coordinate[1],
-                    'measure' => $measure,
-                ];
+    'route_id' => $routeId,
+    'bus_id' => $route['bus_id'],
+    'index' => $index,
+    'lon' => $coordinate[0],
+    'lat' => $coordinate[1],
+    'measure' => $measure,
+];
 
                 $lastMeasure = $measure;
             }
@@ -464,6 +465,7 @@ foreach ($endCandidates as $candidate) {
             ) {
                 $selected[] = [
                     'route_id' => $routeId,
+                    'bus_id' => $route['bus_id'],
                     'index' => $lastIndex,
                     'lon' => $coordinates[$lastIndex][0],
                     'lat' => $coordinates[$lastIndex][1],
@@ -489,6 +491,7 @@ foreach ($endCandidates as $candidate) {
                     SELECT *
                     FROM jsonb_to_recordset(?::jsonb) AS p(
                         route_id bigint,
+                        bus_id bigint,
                         index integer,
                         lon float8,
                         lat float8,
@@ -497,6 +500,7 @@ foreach ($endCandidates as $candidate) {
                 )
                 SELECT
                     p.route_id,
+                    p.bus_id,
                     p.index,
                     p.lon,
                     p.lat,
@@ -559,6 +563,7 @@ foreach ($endCandidates as $candidate) {
 
             $candidate = [
                 'route_id' => $routeId,
+                'bus_id' => (int) $row->bus_id,
                 'index' => (int) $row->index,
                 'measure' => (float) $row->measure,
                 'coordinate' => [

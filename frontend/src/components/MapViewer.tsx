@@ -87,7 +87,77 @@ function subcategorySlugs(categories: CategoryInfo[], slug: string | null): stri
     category.subcategories?.filter((sub) => sub.parent_slug === slug).map((sub) => sub.slug) || [],
   )];
 }
+let adminAreasPromise: Promise<any> | null = null;
 
+function loadAdminAreas() {
+  if (!adminAreasPromise) {
+    adminAreasPromise = (async () => {
+      try {
+        const response = await fetch(
+          `${getApiBaseUrl()}/admin-areas/`,
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            `Admin areas request failed: ${response.status}`,
+          );
+        }
+
+        return await response.json();
+      } catch {
+        const response = await fetch(
+          getAssetUrl("/data/damascus_admin_areas.geojson"),
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            `Admin GeoJSON fallback failed: ${response.status}`,
+          );
+        }
+
+        return await response.json();
+      }
+    })().catch((error) => {
+      adminAreasPromise = null;
+      throw error;
+    });
+  }
+
+  return adminAreasPromise;
+}
+let transitLinesPromise: Promise<any> | null = null;
+let categoriesPromise: Promise<any> | null = null;
+
+function loadTransitLines() {
+  if (!transitLinesPromise) {
+    transitLinesPromise = fetch(`${getApiBaseUrl()}/transit/lines/`)
+      .then((res) => (res.ok ? res.json() : null))
+      .catch((error) => {
+        transitLinesPromise = null;
+        throw error;
+      });
+  }
+
+  return transitLinesPromise;
+}
+
+function loadCategories() {
+  if (!categoriesPromise) {
+    categoriesPromise = fetch(`${getApiBaseUrl()}/categories/`)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Categories request failed: ${res.status}`);
+        }
+        return res.json();
+      })
+      .catch((error) => {
+        categoriesPromise = null;
+        throw error;
+      });
+  }
+
+  return categoriesPromise;
+}
 export default function MapViewer({
   initialCenter = DEFAULT_CENTER,
   initialZoom = DEFAULT_ZOOM,
@@ -228,44 +298,36 @@ export default function MapViewer({
 
   // تحميل الحدود الإدارية من قاعدة البيانات عبر API للخريطة وقوائم الأحياء
   useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${getApiBaseUrl()}/admin-areas/`, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok)
-          throw new Error(`Admin areas request failed: ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        adminGeoJsonRef.current = data;
-        if (data && Array.isArray(data.features)) {
-          setAdminFeatures(data.features);
-          const source = mapInstanceRef.current?.getSource("admin-boundaries");
-          if (source && "setData" in source) source.setData(data);
+  let active = true;
+
+  loadAdminAreas()
+    .then((data) => {
+      if (!active) return;
+
+      adminGeoJsonRef.current = data;
+
+      if (data && Array.isArray(data.features)) {
+        setAdminFeatures(data.features);
+
+        const source = mapInstanceRef.current?.getSource(
+          "admin-boundaries",
+        );
+
+        if (source && "setData" in source) {
+          source.setData(data);
         }
-      })
-      .catch(async (err) => {
-        if (err.name === "AbortError") return;
-        try {
-          const response = await fetch(
-            getAssetUrl("/data/damascus_admin_areas.geojson"),
-            { signal: controller.signal },
-          );
-          if (!response.ok)
-            throw new Error(
-              `Admin GeoJSON fallback failed: ${response.status}`,
-            );
-          const data = await response.json();
-          adminGeoJsonRef.current = data;
-          if (Array.isArray(data.features)) setAdminFeatures(data.features);
-          const source = mapInstanceRef.current?.getSource("admin-boundaries");
-          if (source && "setData" in source) source.setData(data);
-        } catch (fallbackError) {
-          if ((fallbackError as Error).name !== "AbortError")
-            console.error("Failed to load admin GeoJSON:", fallbackError);
-        }
-      });
-    return () => controller.abort();
-  }, []);
+      }
+    })
+    .catch((error) => {
+      if (active) {
+        console.error("Failed to load admin GeoJSON:", error);
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, []);
 
   const [showTransitLines, setShowTransitLines] = useState(false);
   const [isTransitDrawerOpen, setIsTransitDrawerOpen] = useState(false);
@@ -275,26 +337,35 @@ export default function MapViewer({
   const transitMarkersRef = useRef<any[]>([]);
 
   useEffect(() => {
-    fetch(`${getApiBaseUrl()}/transit/lines/`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.results) {
-          setTransitLines(
-            data.results.flatMap(
-              (line: TransitLine & { routes: Partial<TransitLine>[] }) =>
-                line.routes
-                  .filter((route) => route.geometry?.coordinates?.length)
-                  .map((route) => ({
-                    ...line,
-                    ...route,
-                    name: line.name,
-                  })),
-            ),
-          );
-        }
-      })
-      .catch((err) => console.warn("Failed to load transit lines:", err));
-  }, []);
+  let active = true;
+
+  loadTransitLines()
+    .then((data) => {
+      if (!active || !data?.results) return;
+
+      setTransitLines(
+        data.results.flatMap(
+          (line: TransitLine & { routes: Partial<TransitLine>[] }) =>
+            line.routes
+              .filter((route) => route.geometry?.coordinates?.length)
+              .map((route) => ({
+                ...line,
+                ...route,
+                name: line.name,
+              })),
+        ),
+      );
+    })
+    .catch((err) => {
+      if (active) {
+        console.warn("Failed to load transit lines:", err);
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, []);
 
   const [selectedPlace, setSelectedPlace] = useState<PlaceDetailData | null>(
     null,
@@ -452,15 +523,24 @@ export default function MapViewer({
   routePickModeRef.current = routePickMode;
 
   useEffect(() => {
-    fetch(`${getApiBaseUrl()}/categories/`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.results) {
-          setCategories(mergePlatformCategories(data.results));
-        }
-      })
-      .catch((err) => console.warn("Categories fetch notice:", err));
-  }, []);
+  let active = true;
+
+  loadCategories()
+    .then((data) => {
+      if (!active || !data?.results) return;
+
+      setCategories(mergePlatformCategories(data.results));
+    })
+    .catch((err) => {
+      if (active) {
+        console.warn("Categories fetch notice:", err);
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, []);
 
   const refreshPoiLayer = useCallback(
     async (map: any, catSlugs: string[]) => {

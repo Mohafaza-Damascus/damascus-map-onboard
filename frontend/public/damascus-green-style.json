@@ -5382,13 +5382,14 @@
       "filter": [
         "all",
         [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
+  "<=",
+  [
+    "to-number",
+    ["get", "ref_length"],
+    999
+  ],
+  6
+],
         [
           "match",
           [
@@ -5461,13 +5462,14 @@
       "filter": [
         "all",
         [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
+  "<=",
+  [
+    "to-number",
+    ["get", "ref_length"],
+    999
+  ],
+  6
+],
         [
           "match",
           [
@@ -5544,13 +5546,14 @@
       "filter": [
         "all",
         [
-          "<=",
-          [
-            "get",
-            "ref_length"
-          ],
-          6
-        ],
+  "<=",
+  [
+    "to-number",
+    ["get", "ref_length"],
+    999
+  ],
+  6
+],
         [
           "match",
           [
