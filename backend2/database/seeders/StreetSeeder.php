@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AdminArea;
 use App\Models\Street;
+use App\Support\Geometry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Arr;
@@ -26,9 +27,18 @@ class StreetSeeder extends Seeder
         $this->command->info('Found '.count($features).' street features. Importing into database...');
 
         // نفس admin_map بـ Django: بالترتيب (level, id) والأخير بيغلب إذا تكرر الاسم
-        $areas = AdminArea::query()->orderBy('level')->orderBy('id')->get(['id', 'name_ar']);
+        $areas = AdminArea::query()->orderBy('level')->orderBy('id')->get(['id', 'level', 'name_ar', 'boundary']);
         $adminMap = $this->buildAdminMap($areas);
         $areaNames = $areas->pluck('name_ar', 'id')->all();
+        $areaTargets = $areas
+            ->where('level', 10)
+            ->map(fn ($area) => [
+                'id' => $area->id,
+                'geometry' => $area->boundary,
+                'bounds' => Geometry::bounds($area->boundary),
+            ])
+            ->values()
+            ->all();
 
         if ($adminMap === []) {
             $this->command->warn('admin_areas فاضي: شغّل AdminAreaSeeder أولاً، وإلا بتنربط كل الشوارع بدون حي.');
@@ -36,11 +46,11 @@ class StreetSeeder extends Seeder
 
         $imported = 0;
 
-        DB::transaction(function () use ($features, $adminMap, $areaNames, &$imported) {
+        DB::transaction(function () use ($features, $adminMap, $areaNames, $areaTargets, &$imported) {
             // unguarded لأن id مو بالـ $fillable ونحن بدنا نحافظ على نفس الـ ids القديمة
-            Model::unguarded(function () use ($features, $adminMap, $areaNames, &$imported) {
+            Model::unguarded(function () use ($features, $adminMap, $areaNames, $areaTargets, &$imported) {
                 foreach ($features as $feature) {
-                    $row = $this->rowFromFeature($feature, $adminMap, $areaNames);
+                    $row = $this->rowFromFeature($feature, $adminMap, $areaNames, $areaTargets);
 
                     if ($row === null) {
                         continue;
@@ -88,9 +98,10 @@ class StreetSeeder extends Seeder
      * @param  array<string, mixed>  $feature
      * @param  array<string, int>  $adminMap
      * @param  array<int, string>  $areaNames  id => name_ar (لحساب search_text)
+     * @param  array<int, array{id: int, geometry: ?array, bounds: ?array}>  $areaTargets
      * @return array<string, mixed>|null
      */
-    private function rowFromFeature(array $feature, array $adminMap, array $areaNames): ?array
+    private function rowFromFeature(array $feature, array $adminMap, array $areaNames, array $areaTargets): ?array
     {
         $props = $feature['properties'] ?? [];
 
@@ -102,7 +113,16 @@ class StreetSeeder extends Seeder
 
         $nameEn = $this->strip((string) (($props['name_en'] ?? null) ?: ''));
         $highway = $this->strip((string) (($props['highway_type'] ?? null) ?: 'residential'));
-        $center = ($props['center'] ?? null) ?: [36.295, 33.513];
+        $center = $props['center'] ?? null;
+        $hasCenter = is_array($center)
+            && isset($center[0], $center[1])
+            && is_numeric($center[0])
+            && is_numeric($center[1])
+            && is_finite((float) $center[0])
+            && is_finite((float) $center[1]);
+        $center = $hasCenter
+            ? [(float) $center[0], (float) $center[1]]
+            : [36.295, 33.513];
         $bbox = ($props['bbox'] ?? null) ?: [$center[0], $center[1], $center[0], $center[1]];
         $geometry = ($feature['geometry'] ?? null) ?: [];
 
@@ -112,6 +132,24 @@ class StreetSeeder extends Seeder
 
         if ($adminAreaId === null && str_starts_with($neighborhood, 'حي ')) {
             $adminAreaId = $adminMap[$this->strip(mb_substr($neighborhood, 3))] ?? null;
+        }
+
+        if ($adminAreaId === null && $hasCenter) {
+            foreach ($areaTargets as $area) {
+                $bounds = $area['bounds'];
+                if ($bounds === null
+                    || $center[0] < $bounds[0]
+                    || $center[1] < $bounds[1]
+                    || $center[0] > $bounds[2]
+                    || $center[1] > $bounds[3]) {
+                    continue;
+                }
+
+                if (Geometry::pointInGeometry($center[0], $center[1], $area['geometry'])) {
+                    $adminAreaId = $area['id'];
+                    break;
+                }
+            }
         }
 
         return [

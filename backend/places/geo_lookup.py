@@ -44,6 +44,33 @@ def point_in_geometry(lon, lat, geometry):
     return False
 
 
+def geometry_bounds(geometry):
+    if not isinstance(geometry, dict):
+        return None
+
+    bounds = [math.inf, math.inf, -math.inf, -math.inf]
+
+    def visit(coordinates):
+        if (
+            isinstance(coordinates, list)
+            and len(coordinates) >= 2
+            and isinstance(coordinates[0], (int, float))
+            and isinstance(coordinates[1], (int, float))
+        ):
+            bounds[0] = min(bounds[0], coordinates[0])
+            bounds[1] = min(bounds[1], coordinates[1])
+            bounds[2] = max(bounds[2], coordinates[0])
+            bounds[3] = max(bounds[3], coordinates[1])
+            return
+
+        if isinstance(coordinates, list):
+            for part in coordinates:
+                visit(part)
+
+    visit(geometry.get('coordinates') or [])
+    return bounds if math.isfinite(bounds[0]) else None
+
+
 def find_admin_area(lon, lat):
     # الحي (مستوى 10) أولاً، وإذا لم يوجد نرجع للبلدية (مستوى 9)
     for level in (10, 9):

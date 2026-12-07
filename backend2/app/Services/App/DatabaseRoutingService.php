@@ -3,7 +3,6 @@
 namespace App\Services\App;
 
 use App\Exceptions\DatabaseRoutingError;
-use App\Support\RoutingCache;
 use Illuminate\Support\Facades\DB;
 
 class DatabaseRoutingService
@@ -26,16 +25,7 @@ class DatabaseRoutingService
         $start = $this->validatePoint($start);
         $end = $this->validatePoint($end);
 
-        return RoutingCache::remember(
-            [
-                'road',
-                $mode,
-                $start,
-                $end,
-                $this->snapMetres($mode),
-            ],
-            fn () => $this->calculateUncached($start, $end, $mode)
-        );
+        return $this->calculateUncached($start, $end, $mode);
     }
 
     /**
@@ -775,16 +765,17 @@ class DatabaseRoutingService
 
             foreach ($states as $state) {
                 $virtual[] = [
-                    'id' => (int) $lastId + count($virtual) + 1,
-                    'source' => (int) $state->id,
-                    'target' => -2,
-                    'cost' => 0.0,
-                    'reverse_cost' => -1.0,
-                    'edge_id' => null,
-                    'direction' => null,
-                    'first_f' => null,
-                    'last_f' => null,
-                ];
+    'id' => (int) $lastId + count($virtual) + 1,
+    'source' => (int) $state->id,
+    'target' => -2,
+    'cost' => 0.0,
+    'reverse_cost' => -1.0,
+    'edge_id' => null,
+    'direction' => null,
+    'first_f' => null,
+    'last_f' => null,
+    'length_m' => 0.0,
+];
             }
         }
 
@@ -953,35 +944,39 @@ class DatabaseRoutingService
          */
         $virtualJson = json_encode($virtual, JSON_THROW_ON_ERROR);
 
-        $path = DB::select(
-            <<<'SQL'
-                SELECT path_seq, node, edge, cost
-                FROM pgr_dijkstra(
-                    format(
-                        'SELECT id, source, target, cost,
-                                -1::float8 AS reverse_cost
-                         FROM routing_car_transitions
-                         UNION ALL
-                         SELECT id, source, target, cost, reverse_cost
-                         FROM jsonb_to_recordset(%L::jsonb)
-                         AS v(
-                             id bigint,
-                             source bigint,
-                             target bigint,
-                             cost float8,
-                             reverse_cost float8
-                         )',
-                        ?
-                    ),
-                    -1::bigint,
-                    -2::bigint,
-                    directed => true
-                )
-                WHERE edge <> -1
-                ORDER BY path_seq
-            SQL,
-            [$virtualJson]
-        );
+        
+$path = DB::select(
+    <<<'SQL'
+        SELECT path_seq, node, edge, cost
+        FROM pgr_dijkstra(
+            (
+                SELECT
+                    'SELECT id, source, target, cost,
+                            -1::float8 AS reverse_cost
+                     FROM routing_car_transitions
+                     UNION ALL
+                     SELECT id, source, target, cost, reverse_cost
+                     FROM jsonb_to_recordset('
+                    || quote_literal(CAST(? AS text))
+                    || '::jsonb)
+                     AS v(
+                         id bigint,
+                         source bigint,
+                         target bigint,
+                         cost float8,
+                         reverse_cost float8
+                     )'
+            ),
+            -1::bigint,
+            -2::bigint,
+            directed => true
+        )
+        WHERE edge <> -1
+        ORDER BY path_seq
+    SQL,
+    [$virtualJson]
+);
+
 
         if (! $path) {
             throw new DatabaseRoutingError(
@@ -1039,7 +1034,7 @@ class DatabaseRoutingService
                 $first = $arc['first_f'];
                 $last = $arc['last_f'];
                 $expected = (float) $arc['cost'];
-                $partMetres = $arc['length_m'];
+                $partMetres = $arc['length_m'] ?? null;
             } else {
                 $transition = $transitions[$pathEdge] ?? null;
 

@@ -12,6 +12,24 @@
 
 ## التثبيت (أول مرة)
 
+### إعداد تلقائي على Windows
+
+إذا لم تكن أدوات التطوير مثبتة، افتح PowerShell من مجلد `backend2` وشغّل:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\requirements.ps1
+```
+
+يثبت الملف PHP 8.3 وامتداداته وNode.js وPostgreSQL عند الحاجة، ثم يثبت Composer، وينشئ قاعدة `damascus_guide_db`، ويثبت حزم المشروع ويشغله. سيطلب كلمة مرور مستخدم PostgreSQL `postgres`، وقد يظهر مثبت PostgreSQL التفاعلي. يتطلب الإعداد اتصالاً بالإنترنت و`winget` (App Installer)، وقد يتطلب تأكيد صلاحيات التثبيت.
+
+لإعداد المتطلبات وبناء المشروع دون تشغيل الخوادم، أضف `-NoStart`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\requirements.ps1 -NoStart
+```
+
+### إعداد يدوي
+
 من مجلد `backend2`:
 
 ```

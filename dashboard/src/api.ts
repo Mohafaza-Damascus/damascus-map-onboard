@@ -7,6 +7,8 @@ import type {
   RouteCreatePayload,
   RouteSummary,
   RouteUpdatePayload,
+  BusSummary,
+  BusRouteVersion,
 } from './types'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -17,10 +19,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    const detail = body?.detail
-    const message = Array.isArray(detail)
-      ? detail.map((d: { msg?: string }) => d.msg).join(', ')
-      : detail
+        const validationErrors = body?.errors
+      ? Object.values(body.errors).flat().join(', ')
+      : ''
+
+    const message =
+      validationErrors ||
+      body?.message ||
+      body?.detail
 
     throw new Error(
       typeof message === 'string' && message
@@ -37,6 +43,50 @@ export const getRoutes = async (): Promise<RouteSummary[]> => {
 
   return response.data
 }
+/**
+ * جلب جميع الباصات، النشطة وغير النشطة.
+ */
+export const getBuses = async (): Promise<BusSummary[]> => {
+  const response = await request<{ data: BusSummary[] }>('/admin/routes')
+
+  return response.data
+}
+
+/**
+ * جلب جميع إصدارات مسارات باص معين حسب الاتجاه.
+ */
+export const getBusRouteVersions = async (
+  busId: number,
+  direction: Direction,
+): Promise<BusRouteVersion[]> => {
+  const response = await request<{ data: BusRouteVersion[] }>(
+    `/admin/routes/buses/${busId}/routes?direction=${encodeURIComponent(direction)}`,
+  )
+
+  return response.data
+}
+
+/**
+ * تفعيل أو تعطيل إصدار معين.
+ */
+export const updateBusRouteStatus = (
+  routeId: number,
+  isActive: boolean,
+) =>
+  request<{
+    message: string
+    bus_id: number
+    bus_is_active: boolean
+    route_id: number
+    direction: Direction
+    version: number
+    is_active: boolean
+  }>(`/admin/routes/${routeId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      is_active: isActive,
+    }),
+  })
 export const getMapRoutes = async (): Promise<MapRoute[]> => {
   const response = await request<{ data: MapRoute[] }>('/admin/routes/map')
 

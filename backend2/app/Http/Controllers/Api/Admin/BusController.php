@@ -13,27 +13,54 @@ use App\Http\Resources\BusRouteGeometryResource;
 use App\Services\Admin\BusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-
+use App\Http\Requests\Api\Admin\BusRoute\BusRouteVersionsRequest;
+use App\Http\Requests\Api\Admin\BusRoute\UpdateBusRouteStatusRequest;
 class BusController extends Controller
 {
     public function __construct(
         private readonly BusService $busService
     ) {}
 
-    /**
-     * عرض قائمة المسارات والباصات غير النشطة للإدارة.
-     */
-  public function index(Request $request)
+/**
+ * عرض جميع الباصات النشطة وغير النشطة.
+ */
+public function index()
 {
-    if (str_ends_with($request->getPathInfo(), '/')) {
-        return response()->json(
-            $this->busService->adminRoutesList()
-        );
-    }
-
-    return BusRouteResource::collection(
-        $this->busService->routesList()
+    return BusResource::collection(
+        $this->busService->busesList()
     );
+}
+
+
+/**
+ * عرض جميع إصدارات مسارات باص معين حسب الاتجاه.
+ */
+public function busRouteVersions(
+    BusRouteVersionsRequest $request,
+    int $busId
+) {
+    $routes = $this->busService->busRouteVersions(
+        $busId,
+        $request->validated()['direction']
+    );
+
+    return BusRouteGeometryResource::collection($routes);
+}
+
+
+/**
+ * تغيير حالة إصدار المسار.
+ */
+public function updateRouteStatus(
+    UpdateBusRouteStatusRequest $request,
+    int $routeId
+): JsonResponse {
+    $result = $this->busService->updateRouteStatus(
+        $routeId,
+        $request->boolean('is_active')
+    );
+
+    return response()->json($result);
 }
 
     /**

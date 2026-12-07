@@ -284,6 +284,21 @@ body {
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
+
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.map-header-back:hover {
+  background: #064239;
+  color: #ecc988;
+  border-color: #064239;
+}
+
+.map-header-back:hover svg {
+  color: #ecc988;
 }
 
 @media (min-width: 640px) and (max-width: 1710px) {

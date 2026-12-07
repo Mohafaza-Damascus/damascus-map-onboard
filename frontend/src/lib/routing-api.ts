@@ -56,11 +56,16 @@ export async function fetchRoutingResult(
   mode: RoutingMode,
   signal: AbortSignal,
 ): Promise<RouteResult> {
-  const query = new URLSearchParams({
-    start_lat: String(origin.lat), start_lon: String(origin.lon),
-    end_lat: String(destination.lat), end_lon: String(destination.lon), mode,
-    engine: mode === 'transit' ? 'database' : 'auto',
-  });
+ 
+const query = new URLSearchParams({
+  start_lat: String(origin.lat),
+  start_lon: String(origin.lon),
+  end_lat: String(destination.lat),
+  end_lon: String(destination.lon),
+  mode,
+  routing_engine: 'database',
+});
+
   const response = await fetch(`${apiBaseUrl}/routing/?${query}`, { signal });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'لم يُعثر على مسار قابل للقيادة.');

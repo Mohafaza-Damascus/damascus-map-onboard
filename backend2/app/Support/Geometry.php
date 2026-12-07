@@ -7,6 +7,38 @@ class Geometry
     /** مركز دمشق التقريبي [lon, lat] كقيمة افتراضية */
     public const DEFAULT_CENTER = [36.295, 33.513];
 
+    /** حدود الهندسة [minLon, minLat, maxLon, maxLat] */
+    public static function bounds(mixed $geometry): ?array
+    {
+        if (! is_array($geometry)) {
+            return null;
+        }
+
+        $bounds = [INF, INF, -INF, -INF];
+        $visit = function (array $coordinates) use (&$visit, &$bounds): void {
+            if (isset($coordinates[0], $coordinates[1])
+                && is_numeric($coordinates[0])
+                && is_numeric($coordinates[1])) {
+                $bounds[0] = min($bounds[0], (float) $coordinates[0]);
+                $bounds[1] = min($bounds[1], (float) $coordinates[1]);
+                $bounds[2] = max($bounds[2], (float) $coordinates[0]);
+                $bounds[3] = max($bounds[3], (float) $coordinates[1]);
+
+                return;
+            }
+
+            foreach ($coordinates as $part) {
+                if (is_array($part)) {
+                    $visit($part);
+                }
+            }
+        };
+
+        $visit($geometry['coordinates'] ?? []);
+
+        return is_finite($bounds[0]) ? $bounds : null;
+    }
+
     public static function pointInGeometry(float $lon, float $lat, mixed $geometry): bool
     {
         if (! is_array($geometry)) {

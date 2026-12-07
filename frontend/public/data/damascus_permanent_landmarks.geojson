@@ -195,27 +195,6 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          36.2778,
-          33.5144
-        ]
-      },
-      "properties": {
-        "id": 14734,
-        "title": "دار الأوبرا السورية",
-        "title_en": "Syrian Opera House",
-        "type": "monument",
-        "tier": 2,
-        "category_slug": "tourism",
-        "icon": "landmark",
-        "color": "#064239",
-        "description": "دار الأوبرا ودار الثقافة والفنون، الصرح الموسيقي والمسرحي الرائد في ساحة الأمويين."
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           36.29,
           33.5125
         ]
