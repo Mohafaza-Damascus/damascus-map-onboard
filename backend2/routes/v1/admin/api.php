@@ -121,4 +121,14 @@ Route::prefix('admin/routes')->group(function () {
     Route::delete('{routeId}', [BusController::class, 'destroyRoute'])
         ->whereNumber('routeId')
         ->name('admin.routes.destroy');
+    
+    // جلب جميع إصدارات مسارات باص حسب الاتجاه.
+    Route::get('buses/{busId}/routes', [BusController::class, 'busRouteVersions'])
+        ->whereNumber('busId')
+        ->name('admin.routes.buses.routes.index');
+        
+    // تفعيل أو تعطيل إصدار معين.
+Route::patch('{routeId}/status', [BusController::class, 'updateRouteStatus'])
+    ->whereNumber('routeId')
+    ->name('admin.routes.status');
 });

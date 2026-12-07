@@ -1,13 +1,51 @@
-export type Page = 'home' | 'dashboard' | 'routes' | 'routes-map' | 'routes-new' | 'places' | 'places-new' | 'places-edit'
+
+export type Page =
+  | 'home'
+  | 'dashboard'
+  | 'routes'
+  | 'routes-map'
+  | 'routes-new'
+  | 'routes-versions'
+  | 'places'
+  | 'places-new'
+  | 'places-edit'
 
 // [longitude, latitude]
 export type LngLat = [number, number]
 
 export type Direction = 'ذهاب' | 'إياب'
 
+export type BusSummary = {
+  id: number
+  name: string
+  color: string
+  old_price: number | null
+  new_price: number
+  is_active: boolean
+}
+
 export type LineGeometry = {
   type: 'LineString'
   coordinates: number[][]
+}
+
+export type BusRouteVersion = {
+  id: number
+  bus_id: number
+  route_name: string
+  name: string
+  color: string
+  old_price: number | null
+  new_price: number | null
+  fare: number | null
+  direction: Direction
+  version: number
+  is_active: boolean
+  start_point: string
+  end_point: string
+  distance_m: number
+  trip_time_s: number
+  geometry: LineGeometry
 }
 
 // Active route returned by GET /admin/routes

@@ -530,6 +530,138 @@ private function adminRouteToArray(
     ];
 }
 
+/**
+ * جلب جميع الباصات، النشطة وغير النشطة.
+ * كل باص يظهر مرة واحدة فقط.
+ */
+public function busesList()
+{
+    return Bus::query()
+        ->orderBy('name')
+        ->orderBy('id')
+        ->get();
+}
+
+/**
+ * جلب جميع إصدارات مسارات باص معين حسب الاتجاه.
+ * يشمل الإصدارات النشطة وغير النشطة.
+ */
+public function busRouteVersions(
+    int $busId,
+    string $direction
+) {
+    $bus = Bus::findOrFail($busId);
+
+    $normalizedDirection = $this->normalizeDirection($direction);
+
+    return BusRoute::query()
+        ->with('bus')
+        ->where('bus_id', $bus->id)
+        ->where('direction', $normalizedDirection)
+        ->orderBy('version')
+        ->orderBy('id')
+        ->get();
+}
+
+
+/**
+ * تفعيل أو تعطيل إصدار معين من المسار.
+ *
+ * عند التفعيل:
+ * - تعطيل جميع إصدارات الاتجاه نفسه.
+ * - تفعيل الإصدار المحدد فقط.
+ * - إعادة تفعيل الباص إذا كان غير نشط.
+ *
+ * عند التعطيل:
+ * - تعطيل الإصدار المحدد.
+ * - تعطيل الباص إذا لم يعد لديه أي مسار نشط.
+ */
+public function updateRouteStatus(
+    int $routeId,
+    bool $isActive
+): array {
+    $currentRoute = BusRoute::find($routeId);
+
+    if (! $currentRoute) {
+        throw new HttpException(404, 'الإصدار غير موجود.');
+    }
+
+    return DB::transaction(function () use (
+        $currentRoute,
+        $isActive
+    ) {
+        // قفل الباص أولاً لمنع العمليات المتزامنة.
+        $bus = Bus::whereKey($currentRoute->bus_id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $bus) {
+            throw new HttpException(404, 'الباص غير موجود.');
+        }
+
+        // جلب الإصدار وقَفله.
+        $route = BusRoute::whereKey($currentRoute->id)
+            ->where('bus_id', $bus->id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $route) {
+            throw new HttpException(404, 'الإصدار غير موجود.');
+        }
+
+        if ($isActive) {
+            // تعطيل جميع إصدارات الاتجاه نفسه أولاً.
+            BusRoute::where('bus_id', $bus->id)
+                ->where('direction', $route->direction)
+                ->where('id', '!=', $route->id)
+                ->where('is_active', true)
+                ->update([
+                    'is_active' => false,
+                    'updated_at' => now(),
+                ]);
+
+            // تفعيل الإصدار المحدد.
+            $route->is_active = true;
+            $route->save();
+
+            // لا يمكن أن يكون المسار نشطاً والباص غير نشط.
+            if (! $bus->is_active) {
+                $bus->is_active = true;
+                $bus->save();
+            }
+        } else {
+            // تعطيل الإصدار المحدد.
+            $route->is_active = false;
+            $route->save();
+
+            // إذا لم يبقَ أي مسار نشط للباص، نعطل الباص.
+            $hasActiveRoutes = BusRoute::where('bus_id', $bus->id)
+                ->where('is_active', true)
+                ->exists();
+
+            if (! $hasActiveRoutes && $bus->is_active) {
+                $bus->is_active = false;
+                $bus->save();
+            }
+        }
+
+        return [
+            'message' => $isActive
+                ? 'تم تفعيل الإصدار بنجاح.'
+                : 'تم تعطيل الإصدار بنجاح.',
+
+            'bus_id' => $bus->id,
+            'bus_is_active' => $bus->fresh()->is_active,
+
+            'route_id' => $route->id,
+            'direction' => $route->direction === 'outbound'
+                ? 'ذهاب'
+                : 'إياب',
+            'version' => $route->version,
+            'is_active' => $route->fresh()->is_active,
+        ];
+    });
+}
 
     /**
      * معاينة مسار باستخدام BRouter دون حفظه في قاعدة البيانات.

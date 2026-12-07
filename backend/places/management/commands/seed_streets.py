@@ -1,6 +1,8 @@
 import json
+import math
 from pathlib import Path
 from django.core.management.base import BaseCommand
+from places.geo_lookup import geometry_bounds, point_in_geometry
 from places.models import AdminArea, Street
 
 
@@ -22,11 +24,22 @@ class Command(BaseCommand):
 
         # Cache admin areas by name_ar for fast lookup
         admin_map = {}
-        for a in AdminArea.objects.all():
+        area_objects = list(AdminArea.objects.all())
+        area_by_id = {area.id: area for area in area_objects}
+        for a in area_objects:
             admin_map[a.name_ar.strip()] = a
             # Also store without "حي " prefix for flexible matching
             if a.name_ar.startswith("حي "):
                 admin_map[a.name_ar[3:].strip()] = a
+        area_targets = [
+            {
+                "id": area.id,
+                "geometry": area.boundary,
+                "bounds": geometry_bounds(area.boundary),
+            }
+            for area in area_objects
+            if area.level == 10
+        ]
 
         imported_count = 0
         for feat in features:
@@ -37,7 +50,13 @@ class Command(BaseCommand):
 
             name_en = (props.get("name_en") or "").strip()
             highway_type = (props.get("highway_type") or "residential").strip()
-            center = props.get("center") or [36.295, 33.513]
+            center = props.get("center")
+            has_center = (
+                isinstance(center, (list, tuple))
+                and len(center) >= 2
+                and all(isinstance(value, (int, float)) and math.isfinite(value) for value in center[:2])
+            )
+            center = [float(value) for value in center[:2]] if has_center else [36.295, 33.513]
             bbox = props.get("bbox") or [center[0], center[1], center[0], center[1]]
             geometry = feat.get("geometry") or {}
 
@@ -46,6 +65,20 @@ class Command(BaseCommand):
             admin_area = admin_map.get(neigh_name)
             if not admin_area and neigh_name.startswith("حي "):
                 admin_area = admin_map.get(neigh_name[3:].strip())
+            if admin_area is None and has_center:
+                for area in area_targets:
+                    bounds = area["bounds"]
+                    if (
+                        bounds is None
+                        or center[0] < bounds[0]
+                        or center[1] < bounds[1]
+                        or center[0] > bounds[2]
+                        or center[1] > bounds[3]
+                    ):
+                        continue
+                    if point_in_geometry(center[0], center[1], area["geometry"]):
+                        admin_area = area_by_id[area["id"]]
+                        break
 
             Street.objects.update_or_create(
                 id=props.get("id"),
