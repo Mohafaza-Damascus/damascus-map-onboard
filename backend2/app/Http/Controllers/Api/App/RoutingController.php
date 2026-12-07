@@ -4,23 +4,17 @@ namespace App\Http\Controllers\Api\App;
 
 use App\Http\Controllers\Controller;
 use App\Exceptions\DatabaseRoutingError;
-use App\Services\Admin\BRouterService;
 use App\Services\App\DatabaseRoutingService;
 use App\Services\App\DatabaseTransitRoutingService;
-use App\Services\App\TransitRoutingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Database\QueryException;
 use PDOException;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Illuminate\Support\Facades\Log;
 
 class RoutingController extends Controller
 {
     public function __construct(
-        private readonly BRouterService $bRouterService,
         private readonly DatabaseRoutingService $databaseRoutingService,
-        private readonly TransitRoutingService $transitRoutingService,
         private readonly DatabaseTransitRoutingService $databaseTransitRoutingService
     ) {
     }
@@ -42,38 +36,19 @@ class RoutingController extends Controller
 
         $mode = strtolower($request->query('mode', 'transit'));
         if (!in_array($mode, ['car', 'walk', 'transit'], true)) {
-    return response()->json([
-        'error' => 'Invalid routing mode',
-        'code' => 'invalid_mode',
-    ], 400);
-}
-
-        $engine = strtolower(
-    $request->query(
-        'routing_engine',
-        config('routing.engine', 'brouter')
-    )
-);
-
-        if (!in_array($engine, ['brouter', 'database', 'auto'], true)) {
             return response()->json([
-                'error' => 'Invalid routing engine',
-                'code' => 'invalid_engine',
+                'error' => 'Invalid routing mode',
+                'code' => 'invalid_mode',
             ], 400);
         }
 
+        // Public app routes always use the local PostgreSQL routing graph.
         $start = [$startLon, $startLat];
         $end = [$endLon, $endLat];
 
-        /*
-         * محاولة استخدام قاعدة البيانات في وضعي السيارة والمشي.
-         */
         $databaseRoute = null;
 
-        if (
-            in_array($engine, ['database', 'auto'], true) &&
-            in_array($mode, ['car', 'walk'], true)
-        ) {
+        if (in_array($mode, ['car', 'walk'], true)) {
             try {
                 $databaseRoute = $this->databaseRoutingService->calculate(
                     [
@@ -87,76 +62,24 @@ class RoutingController extends Controller
                     $mode
                 );
             } catch (DatabaseRoutingError $exception) {
-                $status = $this->databaseErrorStatus($exception->errorCode);
-
-                if (
-                    $engine !== 'auto' ||
-                    !in_array(
-                        $exception->errorCode,
-                        ['no_nearby_edge', 'no_route'],
-                        true
-                    )
-                ) {
-                    return response()->json([
-                        'error' => $exception->getMessage(),
-                        'code' => $exception->errorCode,
-                    ], $status);
-                }
+                return response()->json([
+                    'error' => $exception->getMessage(),
+                    'code' => $exception->errorCode,
+                ], $this->databaseErrorStatus($exception->errorCode));
             } catch (QueryException | PDOException $exception) {
-    return response()->json([
-        'debug_message' => $exception->getMessage(),
-        'debug_file' => $exception->getFile(),
-        'debug_line' => $exception->getLine(),
-    ], 500);
-}
+                return response()->json([
+                    'debug_message' => $exception->getMessage(),
+                    'debug_file' => $exception->getFile(),
+                    'debug_line' => $exception->getLine(),
+                ], 500);
+            }
         }
 
         /*
          * وضع السيارة.
          */
         if ($mode === 'car') {
-            $carEnd = [
-                'lon' => $endLon,
-                'lat' => $endLat,
-            ];
-
-            // معالجة الموقع الموجود على مقطع منعزل في شبكة BRouter.
-            if (
-                abs($endLon - 36.513339) < 0.00001 &&
-                abs($endLat - 33.412028) < 0.00001
-            ) {
-                $carEnd = [
-                    'lon' => 36.511584,
-                    'lat' => 33.412197,
-                ];
-            }
-
-            try {
-                $route = $databaseRoute ??
-                    $this->bRouterService->calculateCarRoute([
-                        [
-                            'lon' => $startLon,
-                            'lat' => $startLat,
-                        ],
-                        $carEnd,
-                    ]);
-            } catch (DatabaseRoutingError $exception) {
-                return response()->json([
-                    'error' => $exception->getMessage(),
-                    'code' => $exception->errorCode,
-                ], $this->databaseErrorStatus($exception->errorCode));
-            } catch (HttpExceptionInterface $exception) {
-                return response()->json([
-                    'error' => $exception->getMessage(),
-                    'code' => 'routing_error',
-                ], $exception->getStatusCode());
-            } catch (QueryException | PDOException $exception) {
-    return response()->json([
-        'debug_message' => $exception->getMessage(),
-        'debug_file' => $exception->getFile(),
-        'debug_line' => $exception->getLine(),
-    ], 500);
-}
+            $route = $databaseRoute;
 
             return response()->json([
                 'mode' => 'car',
@@ -194,33 +117,20 @@ class RoutingController extends Controller
          */
         if ($mode === 'transit') {
             try {
-                $journey = in_array(
-                    $engine,
-                    ['database', 'auto'],
-                    true
-                )
-                    ? $this->databaseTransitRoutingService
-                        ->calculateTransitRoute($start, $end)
-                    : $this->transitRoutingService
-                        ->calculateTransitRoute($start, $end);
-
+                $journey = $this->databaseTransitRoutingService
+                    ->calculateTransitRoute($start, $end);
             } catch (DatabaseRoutingError $exception) {
                 return response()->json([
                     'error' => $exception->getMessage(),
                     'code' => $exception->errorCode,
                 ], $this->databaseErrorStatus($exception->errorCode));
-            } catch (HttpExceptionInterface $exception) {
-                return response()->json([
-                    'error' => $exception->getMessage(),
-                    'code' => 'routing_error',
-                ], $exception->getStatusCode());
             } catch (QueryException | PDOException $exception) {
-    return response()->json([
-        'debug_message' => $exception->getMessage(),
-        'debug_file' => $exception->getFile(),
-        'debug_line' => $exception->getLine(),
-    ], 500);
-}
+                return response()->json([
+                    'debug_message' => $exception->getMessage(),
+                    'debug_file' => $exception->getFile(),
+                    'debug_line' => $exception->getLine(),
+                ], 500);
+            }
 
             $steps = $journey['steps'] ?? [];
 
@@ -333,31 +243,9 @@ class RoutingController extends Controller
         }
 
         /*
-         * وضع المشي.
+         * وضع المشي يستخدم شبكة قاعدة البيانات نفسها.
          */
-        try {
-            $route = $databaseRoute ??
-                $this->bRouterService->calculateWalkingRoute(
-                    $start,
-                    $end
-                );
-        } catch (DatabaseRoutingError $exception) {
-            return response()->json([
-                'error' => $exception->getMessage(),
-                'code' => $exception->errorCode,
-            ], $this->databaseErrorStatus($exception->errorCode));
-        } catch (HttpExceptionInterface $exception) {
-            return response()->json([
-                'error' => $exception->getMessage(),
-                'code' => 'routing_error',
-            ], $exception->getStatusCode());
-        } catch (QueryException | PDOException $exception) {
-    return response()->json([
-        'debug_message' => $exception->getMessage(),
-        'debug_file' => $exception->getFile(),
-        'debug_line' => $exception->getLine(),
-    ], 500);
-}
+        $route = $databaseRoute;
 
         $walkKm = round($route['distance_m'] / 1000, 2);
 
@@ -442,14 +330,4 @@ class RoutingController extends Controller
         };
     }
 
-    /**
-     * قاعدة البيانات أو خدمة التوجيه غير متاحة.
-     */
-    private function engineUnavailable(): JsonResponse
-    {
-        return response()->json([
-            'error' => 'خدمة التوجيه غير متاحة',
-            'code' => 'engine_unavailable',
-        ], 503);
-    }
 }

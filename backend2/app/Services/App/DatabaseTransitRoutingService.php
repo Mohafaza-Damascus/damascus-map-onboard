@@ -17,8 +17,7 @@ class DatabaseTransitRoutingService
     private const BUS_COLOR = '#D99432';
 
     public function __construct(
-        private readonly DatabaseRoutingService $databaseRoutingService,
-        private readonly TransitRoutingService $transitRoutingService
+        private readonly DatabaseRoutingService $databaseRoutingService
     ) {
     }
 
@@ -45,6 +44,10 @@ class DatabaseTransitRoutingService
             return $this->walkingFallback($direct);
         }
 
+        $this->addEndpointProjections($routes, [$start]);
+        $this->addEndpointProjections($routes, [$end], true);
+        $this->addIntersectionProjections($routes, $end);
+
         $candidates = $this->boardingCandidates($routes);
 
         if (!$candidates) {
@@ -52,7 +55,11 @@ class DatabaseTransitRoutingService
         }
 
         $startCandidates = $this->ends($start, $candidates);
-        $endCandidates = $this->ends($end, $candidates);
+        $endCandidates = $this->ends(
+            $end,
+            $candidates,
+            true
+        );
 
         if (!$startCandidates || !$endCandidates) {
             return $this->walkingFallback($direct);
@@ -427,11 +434,25 @@ foreach ($endCandidates as $candidate) {
 
             $selected = [];
             $lastMeasure = null;
+            $projectedIndices = array_fill_keys(
+                $route['projected_indices'] ?? [],
+                true
+            );
+            $intersectionIndices = array_fill_keys(
+                $route['intersection_indices'] ?? [],
+                true
+            );
+            $destinationProjectionIndices = array_fill_keys(
+                $route['destination_projection_indices'] ?? [],
+                true
+            );
 
             foreach ($coordinates as $index => $coordinate) {
                 $measure = $cumulative[$index];
+                $isProjection = isset($projectedIndices[$index]);
 
                 if (
+                    !$isProjection &&
                     $lastMeasure !== null &&
                     ($measure - $lastMeasure) < min($spacing, 100)
                 ) {
@@ -445,6 +466,12 @@ foreach ($endCandidates as $candidate) {
     'lon' => $coordinate[0],
     'lat' => $coordinate[1],
     'measure' => $measure,
+    'is_intersection' => isset(
+        $intersectionIndices[$index]
+    ),
+    'is_destination_projection' => isset(
+        $destinationProjectionIndices[$index]
+    ),
 ];
 
                 $lastMeasure = $measure;
@@ -470,6 +497,12 @@ foreach ($endCandidates as $candidate) {
                     'lon' => $coordinates[$lastIndex][0],
                     'lat' => $coordinates[$lastIndex][1],
                     'measure' => $cumulative[$lastIndex],
+                    'is_intersection' => isset(
+                        $intersectionIndices[$lastIndex]
+                    ),
+                    'is_destination_projection' => isset(
+                        $destinationProjectionIndices[$lastIndex]
+                    ),
                 ];
             }
 
@@ -495,7 +528,9 @@ foreach ($endCandidates as $candidate) {
                         index integer,
                         lon float8,
                         lat float8,
-                        measure float8
+                        measure float8,
+                        is_intersection boolean,
+                        is_destination_projection boolean
                     )
                 )
                 SELECT
@@ -505,6 +540,8 @@ foreach ($endCandidates as $candidate) {
                     p.lon,
                     p.lat,
                     p.measure,
+                    p.is_intersection,
+                    p.is_destination_projection,
                     nearest.snap_m,
                     nearest.snapped_lon,
                     nearest.snapped_lat
@@ -566,6 +603,9 @@ foreach ($endCandidates as $candidate) {
                 'bus_id' => (int) $row->bus_id,
                 'index' => (int) $row->index,
                 'measure' => (float) $row->measure,
+                'is_intersection' => (bool) $row->is_intersection,
+                'is_destination_projection' =>
+                    (bool) $row->is_destination_projection,
                 'coordinate' => [
                     (float) $row->lon,
                     (float) $row->lat,
@@ -584,12 +624,333 @@ foreach ($endCandidates as $candidate) {
         return $result;
     }
 
+    private function addEndpointProjections(
+        array &$routes,
+        array $endpoints,
+        bool $destination = false
+    ): void {
+        $limit = (int) config(
+            'routing.transit.candidates_per_end',
+            3
+        );
+        $projections = [];
+
+        foreach ($routes as $routeId => $route) {
+            foreach ($endpoints as $endpoint) {
+                foreach (
+                    TransitRoutingService::nearestCandidates(
+                        $endpoint,
+                        $route['coordinates'],
+                        $route['cumulative'],
+                        $limit
+                    ) as $projection
+                ) {
+                    $position = $projection['segment']
+                        + $projection['fraction'];
+                    $coordinate = $projection['coordinate'];
+
+                    if ($projection['fraction'] <= 0.000001) {
+                        $position = (float) $projection['segment'];
+                        $coordinate =
+                            $route['coordinates'][$projection['segment']];
+                    } elseif ($projection['fraction'] >= 0.999999) {
+                        $position = (float) ($projection['segment'] + 1);
+                        $coordinate =
+                            $route['coordinates'][$projection['segment'] + 1];
+                    }
+
+                    $projections[$routeId][] = [
+                        'position' => $position,
+                        'coordinate' => $coordinate,
+                        'intersection' => false,
+                        'destination' => $destination,
+                    ];
+                }
+            }
+        }
+
+        $this->insertRouteProjections(
+            $routes,
+            $projections
+        );
+    }
+
+    private function addIntersectionProjections(
+        array &$routes,
+        array $endpoint
+    ): void {
+        $routeData = [];
+
+        foreach ($routes as $routeId => $route) {
+            $routeData[] = [
+                'route_id' => $routeId,
+                'bus_id' => $route['bus_id'],
+                'geometry' => [
+                    'type' => 'LineString',
+                    'coordinates' => $route['coordinates'],
+                ],
+            ];
+        }
+
+        if (!$routeData) {
+            return;
+        }
+
+        $maxDistance = (float) config(
+            'routing.transit.max_crow_access_metres',
+            1500
+        );
+        $maxSnap = (float) config(
+            'routing.transit.max_boarding_snap_metres',
+            2
+        );
+
+        $rows = DB::select(
+            <<<'SQL'
+                WITH route_lines AS (
+                    SELECT
+                        route_id,
+                        bus_id,
+                        ST_GeomFromGeoJSON(geometry::text) AS geom
+                    FROM jsonb_to_recordset(?::jsonb) AS p(
+                        route_id bigint,
+                        bus_id bigint,
+                        geometry jsonb
+                    )
+                ),
+                endpoint AS (
+                    SELECT ST_SetSRID(
+                        ST_MakePoint(?, ?),
+                        4326
+                    )::geography AS geom
+                ),
+                nearby_nodes AS (
+                    SELECT n.id, n.geom
+                    FROM routing_nodes n
+                    CROSS JOIN endpoint p
+                    WHERE ST_DWithin(
+                        n.geom::geography,
+                        p.geom,
+                        ?
+                    )
+                ),
+                incident_neighbors AS (
+                    SELECT n.id, e.target AS neighbor_id
+                    FROM nearby_nodes n
+                    JOIN routing_edges e ON e.source = n.id
+                    WHERE e.edge_type = 'walk'
+                      AND (e.cost >= 0 OR e.reverse_cost >= 0)
+
+                    UNION
+
+                    SELECT n.id, e.source AS neighbor_id
+                    FROM nearby_nodes n
+                    JOIN routing_edges e ON e.target = n.id
+                    WHERE e.edge_type = 'walk'
+                      AND (e.cost >= 0 OR e.reverse_cost >= 0)
+                ),
+                junctions AS (
+                    SELECT
+                        n.id,
+                        n.geom,
+                        COUNT(DISTINCT i.neighbor_id) AS degree
+                    FROM nearby_nodes n
+                    JOIN incident_neighbors i ON i.id = n.id
+                    GROUP BY n.id, n.geom
+                    HAVING COUNT(DISTINCT i.neighbor_id) >= 3
+                )
+                SELECT
+                    r.route_id,
+                    j.id AS node_id,
+                    ST_X(j.geom) AS lon,
+                    ST_Y(j.geom) AS lat,
+                    ST_Distance(
+                        j.geom::geography,
+                        r.geom::geography
+                    ) AS route_offset
+                FROM route_lines r
+                CROSS JOIN junctions j
+                WHERE ST_DWithin(
+                    j.geom::geography,
+                    r.geom::geography,
+                    ?
+                )
+                ORDER BY r.route_id, route_offset
+            SQL,
+            [
+                json_encode($routeData, JSON_THROW_ON_ERROR),
+                $endpoint[0],
+                $endpoint[1],
+                $maxDistance,
+                $maxSnap,
+            ]
+        );
+
+        $projections = [];
+        $limit = (int) config(
+            'routing.transit.candidates_per_end',
+            3
+        );
+
+        foreach ($rows as $row) {
+            $routeId = (int) $row->route_id;
+
+            if (!isset($routes[$routeId])) {
+                continue;
+            }
+
+            $route = $routes[$routeId];
+            $junction = [(float) $row->lon, (float) $row->lat];
+
+            foreach (
+                TransitRoutingService::nearestCandidates(
+                    $junction,
+                    $route['coordinates'],
+                    $route['cumulative'],
+                    $limit
+                ) as $projection
+            ) {
+                if ($projection['offset'] > $maxSnap) {
+                    continue;
+                }
+
+                $position = $projection['segment']
+                    + $projection['fraction'];
+
+                if ($projection['fraction'] <= 0.000001) {
+                    $position = (float) $projection['segment'];
+                } elseif ($projection['fraction'] >= 0.999999) {
+                    $position = (float) ($projection['segment'] + 1);
+                }
+
+                $projections[$routeId][] = [
+                    'position' => $position,
+                    'coordinate' => $projection['coordinate'],
+                    'intersection' => true,
+                ];
+            }
+        }
+
+        $this->insertRouteProjections(
+            $routes,
+            $projections
+        );
+    }
+
+    private function insertRouteProjections(
+        array &$routes,
+        array $projectionsByRoute
+    ): void {
+        foreach ($projectionsByRoute as $routeId => $projections) {
+            if (!isset($routes[$routeId])) {
+                continue;
+            }
+
+            $route = &$routes[$routeId];
+            $projectedIndices = array_fill_keys(
+                $route['projected_indices'] ?? [],
+                true
+            );
+            $intersectionIndices = array_fill_keys(
+                $route['intersection_indices'] ?? [],
+                true
+            );
+            $destinationProjectionIndices = array_fill_keys(
+                $route['destination_projection_indices'] ?? [],
+                true
+            );
+            $points = [];
+
+            foreach ($route['coordinates'] as $index => $coordinate) {
+                $points[] = [
+                    'position' => (float) $index,
+                    'coordinate' => $coordinate,
+                    'projected' => isset($projectedIndices[$index]),
+                    'intersection' => isset(
+                        $intersectionIndices[$index]
+                    ),
+                    'destination' => isset(
+                        $destinationProjectionIndices[$index]
+                    ),
+                ];
+            }
+
+            foreach ($projections as $projection) {
+                $matched = false;
+
+                foreach ($points as &$point) {
+                    if (
+                        abs($point['position'] - $projection['position'])
+                        < 0.000001
+                    ) {
+                        $point['projected'] = true;
+                        $point['intersection'] =
+                            $point['intersection'] ||
+                            $projection['intersection'];
+                        $point['destination'] =
+                            $point['destination'] ||
+                            ($projection['destination'] ?? false);
+                        $matched = true;
+                        break;
+                    }
+                }
+                unset($point);
+
+                if (!$matched) {
+                    $points[] = [
+                        'position' => $projection['position'],
+                        'coordinate' => $projection['coordinate'],
+                        'projected' => true,
+                        'intersection' => $projection['intersection'],
+                        'destination' =>
+                            $projection['destination'] ?? false,
+                    ];
+                }
+            }
+
+            usort(
+                $points,
+                fn (array $a, array $b) =>
+                    $a['position'] <=> $b['position']
+            );
+
+            $route['coordinates'] = [];
+            $route['projected_indices'] = [];
+            $route['intersection_indices'] = [];
+            $route['destination_projection_indices'] = [];
+
+            foreach ($points as $point) {
+                $index = count($route['coordinates']);
+                $route['coordinates'][] = $point['coordinate'];
+
+                if ($point['projected']) {
+                    $route['projected_indices'][] = $index;
+                }
+
+                if ($point['intersection']) {
+                    $route['intersection_indices'][] = $index;
+                }
+
+                if ($point['destination']) {
+                    $route['destination_projection_indices'][] = $index;
+                }
+            }
+
+            $route['cumulative'] = $this->cumulative(
+                $route['coordinates']
+            );
+            $route['distance'] = (float) end($route['cumulative']);
+            unset($route);
+        }
+    }
+
     /**
      * اختيار أقرب نقاط الصعود أو النزول لكل خط.
      */
     private function ends(
         array $point,
-        array $candidates
+        array $candidates,
+        bool $preferIntersections = false
     ): array {
         $maxDistance = (float) config(
             'routing.transit.max_crow_access_metres',
@@ -617,12 +978,61 @@ foreach ($endCandidates as $candidate) {
 
             $candidate['offset'] = $offset;
 
-            $nearestByRoute[$routeId][] = $candidate;
+            $nearestByRoute[$routeId]['all'][] = $candidate;
+
+            if ($candidate['is_intersection'] ?? false) {
+                $nearestByRoute[$routeId]['intersections'][] =
+                    $candidate;
+            }
+
+            if (
+                $candidate['is_destination_projection'] ?? false
+            ) {
+                $current = $nearestByRoute[$routeId][
+                    'destination_projection'
+                ] ?? null;
+
+                if (
+                    $current === null ||
+                    $offset < $current['offset']
+                ) {
+                    $nearestByRoute[$routeId][
+                        'destination_projection'
+                    ] = [
+                        'measure' => $candidate['measure'],
+                        'offset' => $offset,
+                    ];
+                }
+            }
         }
 
         $selected = [];
 
-        foreach ($nearestByRoute as $items) {
+        foreach ($nearestByRoute as $groups) {
+            $items = $groups['all'];
+
+            if (
+                $preferIntersections &&
+                !empty($groups['intersections'])
+            ) {
+                $items = $groups['intersections'];
+                $destinationMeasure =
+                    $groups['destination_projection']['measure'] ?? null;
+
+                if ($destinationMeasure !== null) {
+                    $forwardIntersections = array_values(array_filter(
+                        $items,
+                        fn (array $candidate) =>
+                            $candidate['measure'] >=
+                            $destinationMeasure - 1
+                    ));
+
+                    if ($forwardIntersections) {
+                        $items = $forwardIntersections;
+                    }
+                }
+            }
+
             usort(
                 $items,
                 fn (array $a, array $b) =>
@@ -1379,17 +1789,15 @@ private function buildResult(
         $boarding = $data['boarding'];
         $alighting = $data['alighting'];
 
-        $boardingLabel = $this->transitRoutingService
-            ->describeLocation(
-                $boarding[0],
-                $boarding[1]
-            );
+        $boardingLabel = TransitRoutingService::describeLocation(
+            $boarding[0],
+            $boarding[1]
+        );
 
-        $alightingLabel = $this->transitRoutingService
-            ->describeLocation(
-                $alighting[0],
-                $alighting[1]
-            );
+        $alightingLabel = TransitRoutingService::describeLocation(
+            $alighting[0],
+            $alighting[1]
+        );
 
         $busGeometry = $this->routeSegment(
             $route,

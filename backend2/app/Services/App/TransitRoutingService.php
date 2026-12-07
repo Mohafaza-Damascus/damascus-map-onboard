@@ -119,14 +119,14 @@ class TransitRoutingService
                 continue;
             }
 
-            $boards = $this->nearestCandidates(
+            $boards = self::nearestCandidates(
                 [$start['lon'], $start['lat']],
                 $coordinates,
                 $cumulative,
                 $perEnd
             );
 
-            $alights = $this->nearestCandidates(
+            $alights = self::nearestCandidates(
                 [$end['lon'], $end['lat']],
                 $coordinates,
                 $cumulative,
@@ -138,7 +138,7 @@ class TransitRoutingService
                 150
             );
 
-            $circular = $this->distance(
+            $circular = self::distance(
                 $coordinates[0],
                 $coordinates[count($coordinates) - 1]
             ) <= $circularGap;
@@ -173,7 +173,7 @@ class TransitRoutingService
                     }
 
                     $detour = $ride / max(
-                        $this->distance(
+                        self::distance(
                             $board['coordinate'],
                             $alight['coordinate']
                         ),
@@ -509,7 +509,7 @@ class TransitRoutingService
     /**
      * Return a human-readable street label near a coordinate.
      */
-    public function describeLocation(
+    public static function describeLocation(
         float $lon,
         float $lat,
         string $fallback = 'الموقع المقترح'
@@ -561,7 +561,7 @@ class TransitRoutingService
                         continue;
                     }
 
-                    $projection = $this->project(
+                    $projection = self::project(
                         [$lon, $lat],
                         [(float) $a[0], (float) $a[1]],
                         [(float) $b[0], (float) $b[1]],
@@ -648,7 +648,7 @@ class TransitRoutingService
         return $normalized;
     }
 
-    private function distance(array $a, array $b): float
+    private static function distance(array $a, array $b): float
     {
         $lat1 = deg2rad($a[1]);
         $lat2 = deg2rad($b[1]);
@@ -672,13 +672,13 @@ class TransitRoutingService
         for ($i = 0; $i < count($coordinates) - 1; $i++) {
             $values[] =
                 $values[$i] +
-                $this->distance($coordinates[$i], $coordinates[$i + 1]);
+                self::distance($coordinates[$i], $coordinates[$i + 1]);
         }
 
         return $values;
     }
 
-    private function project(
+    private static function project(
         array $point,
         array $a,
         array $b,
@@ -706,18 +706,18 @@ class TransitRoutingService
             $a[1] + (($b[1] - $a[1]) * $fraction),
         ];
 
-        $segmentLength = $this->distance($a, $b);
+        $segmentLength = self::distance($a, $b);
 
         return [
             'coordinate' => $coordinate,
             'segment' => $segment,
             'fraction' => $fraction,
             'measure' => $before + ($segmentLength * $fraction),
-            'offset' => $this->distance($point, $coordinate),
+            'offset' => self::distance($point, $coordinate),
         ];
     }
 
-    private function nearestCandidates(
+    public static function nearestCandidates(
         array $point,
         array $coordinates,
         array $cumulative,
@@ -726,7 +726,7 @@ class TransitRoutingService
         $candidates = [];
 
         for ($i = 0; $i < count($coordinates) - 1; $i++) {
-            $candidates[] = $this->project(
+            $candidates[] = self::project(
                 $point,
                 $coordinates[$i],
                 $coordinates[$i + 1],

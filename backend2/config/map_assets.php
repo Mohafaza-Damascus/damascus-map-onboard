@@ -1,4 +1,3 @@
-
 <?php
 
 return [
@@ -12,9 +11,9 @@ return [
     */
 
     'mbtiles_path' => env(
-        'MAP_MBTILES_PATH',
-        dirname(base_path()).DIRECTORY_SEPARATOR.'brouter'.DIRECTORY_SEPARATOR.'damascus_2026.mbtiles'
-    ),
+    'MBTILES_PATH',
+    dirname(base_path()).DIRECTORY_SEPARATOR.'brouter'.DIRECTORY_SEPARATOR.'damascus_2026.mbtiles'
+),
 
     'fonts_path' => env(
         'MAP_FONTS_PATH',
