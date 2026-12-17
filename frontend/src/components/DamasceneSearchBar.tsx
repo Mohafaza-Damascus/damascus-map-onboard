@@ -342,7 +342,15 @@ export default function DamasceneSearchBar({
   };
 
   const adminCount = (counts.municipalities || 0) + (counts.neighborhoods || 0);
+const allTabs: Array<{ key: FilterTabKey; label: string; count: number }> = [
+    { key: 'all', label: 'الكل', count: results.length },
+    { key: 'admin', label: 'البلديات والأحياء', count: adminCount },
+    { key: 'streets', label: 'الشوارع', count: counts.streets || 0 },
+    { key: 'places', label: 'المنشآت', count: counts.places || 0 },
+    { key: 'buses', label: 'خطوط الباص', count: counts.buses || 0 },
+  ];
 
+  const filterTabs = allTabs.filter((tab) => tab.key === 'all' || tab.count > 0);
  
 return (
   <div
@@ -370,9 +378,7 @@ return (
       setIsSearchOpen(true);
       setIsOpen(query.trim().length >= 2);
 
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 50);
+      
     }
   }}
   aria-label={isSearchOpen ? 'إغلاق البحث' : 'بحث'}
@@ -421,90 +427,23 @@ return (
         dir="rtl"
       >
         {/* تبويبات تصفية النتائج */}
-        <div className="flex items-center gap-1.5 p-2 border-b border-[#064239]/10 bg-[#f4eee1]/80 dark:bg-zinc-800/80 overflow-x-auto no-scrollbar shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('all');
-              setSelectedIndex(-1);
-            }}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'all'
-                ? 'bg-[#064239] text-white shadow-xs'
-                : 'bg-white/60 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
-            }`}
-          >
-            الكل ({results.length})
-          </button>
-
-          {adminCount > 0 && (
+     {filterTabs.map((tab) => (
             <button
+              key={tab.key}
               type="button"
               onClick={() => {
-                setActiveTab('admin');
+                setActiveTab(tab.key);
                 setSelectedIndex(-1);
               }}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'admin'
+                activeTab === tab.key
                   ? 'bg-[#064239] text-white shadow-xs'
                   : 'bg-white/60 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
               }`}
             >
-              البلديات والأحياء ({adminCount})
+              {tab.label} ({tab.count})
             </button>
-          )}
-
-          {(counts.streets || 0) > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('streets');
-                setSelectedIndex(-1);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'streets'
-                  ? 'bg-[#064239] text-white shadow-xs'
-                  : 'bg-white/60 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
-              }`}
-            >
-              الشوارع ({counts.streets})
-            </button>
-          )}
-
-          {(counts.places || 0) > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('places');
-                setSelectedIndex(-1);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'places'
-                  ? 'bg-[#064239] text-white shadow-xs'
-                  : 'bg-white/60 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
-              }`}
-            >
-              المنشآت ({counts.places})
-            </button>
-          )}
-
-          {(counts.buses || 0) > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('buses');
-                setSelectedIndex(-1);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'buses'
-                  ? 'bg-[#064239] text-white shadow-xs'
-                  : 'bg-white/60 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
-              }`}
-            >
-              خطوط الباص ({counts.buses})
-            </button>
-          )}
-        </div>
+          ))}
 
         {/* عناصر النتائج */}
         <div className="search-results-scroll sm:p-2 space-y-1 overflow-y-auto overscroll-contain flex-1">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import { useRef } from "react";
 import {
   Hospital,
   GraduationCap,
@@ -29,6 +29,59 @@ interface CategoryCommandBarProps {
   onSelectSector: (sectorSlug: string | null) => void;
 }
 
+function getCategoryIcon(slug: string, className = "w-3.5 h-3.5") {
+  switch (slug) {
+    case "culture":
+      return <Landmark className={className} />;
+    case "public-facilities":
+      return <Trees className={className} />;
+    case "healthcare":
+      return <Hospital className={className} />;
+    case "education":
+      return <GraduationCap className={className} />;
+    case "government":
+      return <Landmark className={className} />;
+    case "religious":
+      return <Moon className={className} />;
+    case "tourism":
+      return <Sparkles className={className} />;
+    case "transportation":
+      return <Bus className={className} />;
+    case "public-services":
+      return <Wrench className={className} />;
+    case "security":
+      return <Shield className={className} />;
+    case "economy":
+      return <Coins className={className} />;
+    default:
+      return <MapPin className={className} />;
+  }
+}
+
+interface FilterChipProps {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}
+
+function FilterChip({ label, selected, onClick }: FilterChipProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`shrink-0 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+        selected
+          ? "bg-[#064239] text-[#f7f4ed] ring-2 ring-[#c8a76a] scale-[1.02]"
+          : "bg-[#fdfbf7]/95 dark:bg-zinc-900/95 text-zinc-700 dark:text-zinc-200 border border-[#064239]/15 hover:bg-[#edebe0] hover:text-[#064239]"
+      }`}
+    >
+      {selected && <Check className="w-3.5 h-3.5 text-[#ecc988]" />}
+      <span>{label}</span>
+    </button>
+  );
+}
+
 export default function CategoryCommandBar({
   categories,
   selectedCategorySlug,
@@ -39,7 +92,7 @@ export default function CategoryCommandBar({
   onSelectSubcategory,
   onSelectSector,
 }: CategoryCommandBarProps) {
-  const displayCategories = categories;
+  // const displayCategories = categories;
   const availableSectors = Array.from(
     new Map(sectors.map((sector) => [sector.slug, sector])).values(),
   );
@@ -59,34 +112,8 @@ export default function CategoryCommandBar({
   const subScrollRef = useRef<HTMLDivElement>(null);
   const mainScrollRef = useRef<HTMLDivElement>(null);
 
-  const getCategoryIcon = (slug: string, className = "w-3.5 h-3.5") => {
-    switch (slug) {
-      case "culture":
-        return <Landmark className={className} />;
-      case "public-facilities":
-        return <Trees className={className} />;
-      case "healthcare":
-        return <Hospital className={className} />;
-      case "education":
-        return <GraduationCap className={className} />;
-      case "government":
-        return <Landmark className={className} />;
-      case "religious":
-        return <Moon className={className} />;
-      case "tourism":
-        return <Sparkles className={className} />;
-      case "transportation":
-        return <Bus className={className} />;
-      case "public-services":
-        return <Wrench className={className} />;
-      case "security":
-        return <Shield className={className} />;
-      case "economy":
-        return <Coins className={className} />;
-      default:
-        return <MapPin className={className} />;
-    }
-  };
+
+
 
   return (
     <div className="w-full h-10 sm:h-11 flex items-center justify-center relative select-none">
@@ -131,87 +158,49 @@ export default function CategoryCommandBar({
             dir="rtl"
           >
             <div className="flex items-center gap-1.5 sm:gap-2 px-1 min-w-max justify-start py-0.5">
-              {selectedSubcategorySlug && uniqueSectors.length > 0 ? (
+        {selectedSubcategorySlug && uniqueSectors.length > 0 ? (
                 <>
-                  <button
-                    type="button"
+                  <FilterChip
+                    label="كل القطاعات"
+                    selected={selectedSectorSlug === null}
                     onClick={() => onSelectSector(null)}
-                    aria-pressed={selectedSectorSlug === null}
-                    className={`shrink-0 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                      selectedSectorSlug === null
-                        ? "bg-[#064239] text-[#f7f4ed] ring-2 ring-[#c8a76a] scale-[1.02]"
-                        : "bg-[#fdfbf7]/95 dark:bg-zinc-900/95 text-zinc-700 dark:text-zinc-200 border border-[#064239]/15 hover:bg-[#edebe0] hover:text-[#064239]"
-                    }`}
-                  >
-                    {selectedSectorSlug === null && (
-                      <Check className="w-3.5 h-3.5 text-[#ecc988]" />
-                    )}
-                    <span>كل القطاعات</span>
-                  </button>
+                  />
                   {uniqueSectors.map((sector) => {
                     const isSectorSelected = selectedSectorSlug === sector.slug;
                     return (
-                      <button
+                      <FilterChip
                         key={sector.slug}
-                        type="button"
-                        aria-pressed={isSectorSelected}
+                        label={sector.label}
+                        selected={isSectorSelected}
                         onClick={() =>
                           onSelectSector(isSectorSelected ? null : sector.slug)
                         }
-                        className={`shrink-0 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                          isSectorSelected
-                            ? "bg-[#064239] text-[#f7f4ed] ring-2 ring-[#c8a76a] scale-[1.02]"
-                            : "bg-[#fdfbf7]/95 dark:bg-zinc-900/95 text-zinc-700 dark:text-zinc-200 border border-[#064239]/15 hover:bg-[#edebe0] hover:text-[#064239]"
-                        }`}
-                      >
-                        {isSectorSelected && (
-                          <Check className="w-3.5 h-3.5 text-[#ecc988]" />
-                        )}
-                        <span>{sector.label}</span>
-                      </button>
+                      />
                     );
                   })}
                 </>
               ) : (
-                <button
-                  type="button"
+                <FilterChip
+                  label="الكل"
+                  selected={selectedSubcategorySlug === parentSlug}
                   onClick={() => onSelectSubcategory(parentSlug)}
-                  aria-pressed={selectedSubcategorySlug === parentSlug}
-                  className={`shrink-0 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                    selectedSubcategorySlug === parentSlug
-                      ? "bg-[#064239] text-[#f7f4ed] ring-2 ring-[#c8a76a] scale-[1.02]"
-                      : "bg-[#fdfbf7]/95 dark:bg-zinc-900/95 text-zinc-700 dark:text-zinc-200 border border-[#064239]/15 hover:bg-[#edebe0] hover:text-[#064239]"
-                  }`}
-                >
-                  {selectedSubcategorySlug === parentSlug && (
-                    <Check className="w-3.5 h-3.5 text-[#ecc988]" />
-                  )}
-                  <span>الكل</span>
-                </button>
+                />
               )}
               {(!selectedSubcategorySlug || uniqueSectors.length === 0) &&
                 visibleSubcategories &&
                 visibleSubcategories.map((sub: SubcategoryInfo) => {
                   const isSubSelected = selectedSubcategorySlug === sub.slug;
                   return (
-                    <button
+                    <FilterChip
                       key={sub.slug}
-                      type="button"
-                      aria-pressed={isSubSelected}
+                      label={sub.name_ar}
+                      selected={isSubSelected}
                       onClick={() =>
-                        onSelectSubcategory(isSubSelected ? sub.parent_slug || null : sub.slug)
+                        onSelectSubcategory(
+                          isSubSelected ? sub.parent_slug || null : sub.slug,
+                        )
                       }
-                      className={`shrink-0 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                        isSubSelected
-                          ? "bg-[#064239] text-[#f7f4ed] ring-2 ring-[#c8a76a] scale-[1.02]"
-                          : "bg-[#fdfbf7]/95 dark:bg-zinc-900/95 text-zinc-700 dark:text-zinc-200 border border-[#064239]/15 hover:bg-[#edebe0] hover:text-[#064239]"
-                      }`}
-                    >
-                      {isSubSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#ecc988]" />
-                      )}
-                      <span>{sub.name_ar}</span>
-                    </button>
+                    />
                   );
                 })}
             </div>
@@ -230,8 +219,8 @@ export default function CategoryCommandBar({
           dir="rtl"
         >
           <div className="flex items-center gap-1.5 sm:gap-2 px-1 sm:px-2 min-w-max justify-start sm:justify-center sm:mx-auto py-0.5">
-            {displayCategories.map((cat) => {
-              const shortName = cat.name_ar;
+           {categories.map((cat) => {
+              // const shortName = cat.name_ar;
               return (
                 <button
                   key={cat.slug}
@@ -243,8 +232,8 @@ export default function CategoryCommandBar({
                   <span className="group-hover:scale-110 transition-transform">
                     {getCategoryIcon(cat.slug, "w-3.5 h-3.5 sm:w-4 sm:h-4 ")}
                   </span>
-                  <span className="text-xs font-extrabold whitespace-nowrap">
-                    {shortName}
+                <span className="text-xs font-extrabold whitespace-nowrap">
+                    {cat.name_ar}
                   </span>
                 </button>
               );

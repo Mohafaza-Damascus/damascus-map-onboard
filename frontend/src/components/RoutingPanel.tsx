@@ -9,14 +9,16 @@ import {
   Footprints,
   Clock,
   Coins,
-  ArrowRight,
   Loader2,
-  MapPin,
   Route,
 } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api-config";
 
-import { fetchRoutingResult, type RouteResult } from "@/lib/routing-api";
+import {
+  fetchRoutingResult,
+  type RouteResult,
+  type RoutingMode,
+} from "@/lib/routing-api";
 import type { LocationStatus, UserLocation } from "./useUserLocation";
 
 interface RoutingPanelProps {
@@ -33,6 +35,11 @@ interface RoutingPanelProps {
   onClearRoute: () => void;
 }
 
+const ORIGIN_LABELS: Partial<Record<LocationStatus, string>> = {
+  stale: "آخر موقع معروف (غير حديث)",
+  denied: "إذن الموقع مرفوض",
+  unavailable: "الموقع غير متاح",
+};
 export default function RoutingPanel({
   destination,
   locationStatus,
@@ -42,7 +49,7 @@ export default function RoutingPanel({
   onApplyRouteGeoJSON,
   onClearRoute,
 }: RoutingPanelProps) {
-  const [mode, setMode] = useState<"transit" | "car" | "walk">("car");
+ const [mode, setMode] = useState<RoutingMode>("car");
   const [loading, setLoading] = useState(false);
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const [transitPrimary, setTransitPrimary] = useState<RouteResult | null>(
@@ -109,14 +116,13 @@ export default function RoutingPanel({
   };
   const transitUsesBus =
     mode === "transit" && routeResult?.recommended_mode === "transit";
-  const originLabel =
-    locationStatus === "stale"
-      ? "آخر موقع معروف (غير حديث)"
-      : locationStatus === "denied"
-        ? "إذن الموقع مرفوض"
-        : locationStatus === "unavailable"
-          ? "الموقع غير متاح"
-          : "موقعي الحالي";
+  const originLabel = ORIGIN_LABELS[locationStatus] ?? "موقعي الحالي";
+  const busLineSummary = routeResult?.transfers_count
+    ? routeResult.route_legs
+        ?.filter((leg) => leg.mode === "bus")
+        .map((leg) => leg.line_name)
+        .join(" ← ")
+    : routeResult?.line_name;
   const showWalkingAlternative = () => {
     const primary = transitPrimary;
     const alternative = primary?.alternatives?.[0];
@@ -360,12 +366,7 @@ export default function RoutingPanel({
                       {routeResult.transfers_count
                         ? "الخطوط والتبديلات:"
                         : "الخط المعتمد:"}{" "}
-                      {routeResult.transfers_count
-                        ? routeResult.route_legs
-                            ?.filter((leg) => leg.mode === "bus")
-                            .map((leg) => leg.line_name)
-                            .join(" ← ")
-                        : routeResult.line_name}
+                      {busLineSummary}
                     </span>
                     <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                       التعرفة الرسمية المحددة: {routeResult.cost_syp} ليرة سورية

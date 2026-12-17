@@ -48,27 +48,22 @@ import {
   Layers,
   Route,
   X,
-  Moon,
   Sun,
-  Church,
+  Moon,
   Box,
 } from "lucide-react";
+import {
+  loadAdminAreas,
+  loadTransitLines,
+  loadCategories,
+} from "@/lib/map-data-api";
+import AdminAreaCard, { AdminAreaProperties } from "./AdminAreaCard";
 
-interface MapViewerProps {
-  initialCenter?: [number, number];
-  initialZoom?: number;
-}
+// interface MapViewerProps {
+//   initialCenter?: [number, number];
+//   initialZoom?: number;
+// }
 
-interface AdminAreaProperties {
-  id: number;
-  name_ar: string;
-  name_en: string;
-  code: string;
-  level: number;
-  level_name: string;
-  parent_id?: number;
-  parent_name_ar?: string;
-}
 
 // ثوابت مستقرة في الذاكرة لمنع إعادة بناء الخريطة وتفادي الوميض (Anti-Flash Architecture)
 const DAMASCUS_BOUNDS: [[number, number], [number, number]] = [
@@ -77,8 +72,8 @@ const DAMASCUS_BOUNDS: [[number, number], [number, number]] = [
 ];
 const DEFAULT_CENTER: [number, number] = [36.273, 33.512]; // المركز الجغرافي الشامل لمحافظة دمشق
 const DEFAULT_ZOOM = 11.2;
-const DAMASCUS_OVERVIEW_CENTER: [number, number] = [36.273, 33.512];
-const DAMASCUS_OVERVIEW_ZOOM = 11.2;
+// const DAMASCUS_OVERVIEW_CENTER: [number, number] = [36.273, 33.512];
+//const DAMASCUS_OVERVIEW_ZOOM = 11.2;
 const THREE_D_VIDEO_URL = "https://youtu.be/LDo_ec-INyQ?si=NyE6a-28GdyKHIvJ";
 
 function subcategorySlugs(categories: CategoryInfo[], slug: string | null): string[] {
@@ -87,81 +82,86 @@ function subcategorySlugs(categories: CategoryInfo[], slug: string | null): stri
     category.subcategories?.filter((sub) => sub.parent_slug === slug).map((sub) => sub.slug) || [],
   )];
 }
-let adminAreasPromise: Promise<any> | null = null;
-
-function loadAdminAreas() {
-  if (!adminAreasPromise) {
-    adminAreasPromise = (async () => {
-      try {
-        const response = await fetch(
-          `${getApiBaseUrl()}/admin-areas/`,
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            `Admin areas request failed: ${response.status}`,
-          );
-        }
-
-        return await response.json();
-      } catch {
-        const response = await fetch(
-          getAssetUrl("/data/damascus_admin_areas.geojson"),
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            `Admin GeoJSON fallback failed: ${response.status}`,
-          );
-        }
-
-        return await response.json();
-      }
-    })().catch((error) => {
-      adminAreasPromise = null;
-      throw error;
-    });
-  }
-
-  return adminAreasPromise;
+function fitDamascusBounds(map: any, duration = 1000) {
+  if (!map) return;
+  map.fitBounds(DAMASCUS_BOUNDS, {
+    padding: { top: 60, bottom: 60, left: 60, right: 60 },
+    duration,
+    maxZoom: 11.6,
+  });
 }
-let transitLinesPromise: Promise<any> | null = null;
-let categoriesPromise: Promise<any> | null = null;
+function setPoiFilter(map: any, filter: any) {
+  if (!map) return;
+  if (map.getLayer("places-poi-pins")) {
+    map.setFilter("places-poi-pins", filter);
+  }
+  if (map.getLayer("places-poi-labels")) {
+    map.setFilter("places-poi-labels", filter);
+  }
+}
+function createTerminalMarkerElement(
+  label: string,
+  color: string,
+  withDot: boolean,
+  prefixIcon?: string,
+) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "pointer-events-auto cursor-pointer";
 
-function loadTransitLines() {
-  if (!transitLinesPromise) {
-    transitLinesPromise = fetch(`${getApiBaseUrl()}/transit/lines/`)
-      .then((res) => (res.ok ? res.json() : null))
-      .catch((error) => {
-        transitLinesPromise = null;
-        throw error;
-      });
+  const inner = document.createElement("div");
+  inner.className = "transition-transform duration-200 hover:scale-110";
+  inner.style.cssText =
+    "display:flex;flex-direction:column;align-items:center;";
+
+  const badge = document.createElement("div");
+  badge.style.cssText = `background-color:${color};color:#fff;border:2px solid #fff;box-shadow:0 8px 25px rgba(0,0,0,0.4);border-radius:9999px;padding:4px 10px;font-size:11px;font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap;direction:rtl;`;
+
+  if (withDot) {
+    const dot = document.createElement("span");
+    dot.style.cssText =
+      "width:8px;height:8px;border-radius:50%;background-color:#fff;display:inline-block;";
+    badge.appendChild(dot);
+  } else if (prefixIcon) {
+    const icon = document.createElement("span");
+    icon.textContent = prefixIcon;
+    badge.appendChild(icon);
   }
 
-  return transitLinesPromise;
+  const text = document.createElement("span");
+  text.textContent = label;
+  badge.appendChild(text);
+
+  const stem = document.createElement("div");
+  stem.style.cssText = `width:2px;height:6px;background-color:${color};`;
+
+  const pin = document.createElement("div");
+  pin.style.cssText = `width:12px;height:12px;border-radius:50%;background-color:${color};border:2.5px solid #fff;box-shadow:0 0 10px ${color};`;
+
+  inner.append(badge, stem, pin);
+  wrapper.appendChild(inner);
+  return wrapper;
 }
 
-function loadCategories() {
-  if (!categoriesPromise) {
-    categoriesPromise = fetch(`${getApiBaseUrl()}/categories/`)
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Categories request failed: ${res.status}`);
-        }
-        return res.json();
-      })
-      .catch((error) => {
-        categoriesPromise = null;
-        throw error;
-      });
-  }
+function createStopMarkerElement(
+  number: number,
+  color: string,
+  title: string,
+) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "pointer-events-auto cursor-pointer";
+  wrapper.title = title;
 
-  return categoriesPromise;
+  const circle = document.createElement("div");
+  circle.className = "transition-transform duration-150 hover:scale-125";
+  circle.style.cssText = `width:24px;height:24px;border-radius:50%;background-color:#fff;color:#18181b;border:3px solid ${color};box-shadow:0 3px 10px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;font-family:monospace;transform-origin:center center;`;
+  circle.textContent = String(number);
+
+  wrapper.appendChild(circle);
+  return wrapper;
 }
 export default function MapViewer({
-  initialCenter = DEFAULT_CENTER,
-  initialZoom = DEFAULT_ZOOM,
-}: MapViewerProps) {
+
+}) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const basemapLabels = useRef<SymbolLayerSpecification[]>([]);
@@ -329,7 +329,8 @@ export default function MapViewer({
   };
 }, []);
 
-  const [showTransitLines, setShowTransitLines] = useState(false);
+  
+//const [showTransitLines, setShowTransitLines] = useState(false);
   const [isTransitDrawerOpen, setIsTransitDrawerOpen] = useState(false);
   const [transitLines, setTransitLines] = useState<TransitLine[]>([]);
   const [selectedTransitLine, setSelectedTransitLine] =
@@ -390,8 +391,6 @@ export default function MapViewer({
     const map = mapInstanceRef.current;
     if (!map?.getSource("places-poi-source")) return;
 
-    const pinLayer = map.getLayer("places-poi-pins");
-    const labelLayer = map.getLayer("places-poi-labels");
 
     if (selectedPlace && selectedPlace.location) {
       const lon = selectedPlace.location.longitude;
@@ -498,16 +497,14 @@ export default function MapViewer({
           }
         }
       }
+const placeId = Number(selectedPlace.id);
+      setPoiFilter(map, ["==", ["to-number", ["get", "id"]], placeId]);
 
-      const placeId = Number(selectedPlace.id);
-      const filter = ["==", ["to-number", ["get", "id"]], placeId];
-      if (pinLayer) map.setFilter("places-poi-pins", filter);
-      if (labelLayer) map.setFilter("places-poi-labels", filter);
     } else {
-      placeCameraRef.current = null;
+placeCameraRef.current = null;
       focusedPlaceRef.current = null;
-      if (pinLayer) map.setFilter("places-poi-pins", null);
-      if (labelLayer) map.setFilter("places-poi-labels", null);
+      setPoiFilter(map, null);
+  
     }
   }, [loading, selectedPlace, categories]);
 
@@ -817,29 +814,22 @@ export default function MapViewer({
             },
           }));
           source.setData(geojson);
-          if (selectedPlaceRef.current) {
-            const filter = [
+         if (selectedPlaceRef.current) {
+            setPoiFilter(map, [
               "==",
               ["to-number", ["get", "id"]],
               Number(selectedPlaceRef.current.id),
-            ];
-            map.setFilter("places-poi-pins", filter);
-            map.setFilter("places-poi-labels", filter);
+            ]);
           } else if (selectedSectorRef.current) {
-            const filter = ["==", ["get", "sector"], selectedSectorRef.current];
-            map.setFilter("places-poi-pins", filter);
-            map.setFilter("places-poi-labels", filter);
+            setPoiFilter(map, ["==", ["get", "sector"], selectedSectorRef.current]);
           } else if (selectedSlugs.length) {
-            const filter = [
+            setPoiFilter(map, [
               "in",
               ["get", "sub_category_slug"],
               ["literal", selectedSlugs],
-            ];
-            map.setFilter("places-poi-pins", filter);
-            map.setFilter("places-poi-labels", filter);
+            ]);
           } else {
-            map.setFilter("places-poi-pins", null);
-            map.setFilter("places-poi-labels", null);
+            setPoiFilter(map, null);
           }
         }
       } catch (e) {
@@ -982,18 +972,23 @@ export default function MapViewer({
       map.setPaintProperty("selected-transit-line", "line-color", line.color);
 
       if (maplibregl) {
-        const startEl = document.createElement("div");
-        startEl.className = " cursor-pointer";
-        startEl.innerHTML = `<div class="transition-transform duration-200 hover:scale-110" style="display:flex;flex-direction:column;align-items:center;"><div style="background-color:#10b981;color:#fff;border:2px solid #fff;box-shadow:0 8px 25px rgba(0,0,0,0.4);border-radius:9999px;padding:4px 10px;font-size:11px;font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap;direction:rtl;"><span style="width:8px;height:8px;border-radius:50%;background-color:#fff;display:inline-block;"></span><span>انطلاق: ${line.start_terminal.name.split("/")[0]}</span></div><div style="width:2px;height:6px;background-color:#10b981;"></div><div style="width:12px;height:12px;border-radius:50%;background-color:#10b981;border:2.5px solid #fff;box-shadow:0 0 10px #10b981;"></div></div>`;
+      const startEl = createTerminalMarkerElement(
+          `انطلاق: ${line.start_terminal.name.split("/")[0]}`,
+          "#10b981",
+          true,
+        );
         transitMarkersRef.current.push(
           new maplibregl.Marker({ element: startEl, anchor: "bottom" })
             .setLngLat(line.start_terminal.coordinates)
             .addTo(map),
         );
 
-        const destEl = document.createElement("div");
-        destEl.className = "pointer-events-auto cursor-pointer";
-        destEl.innerHTML = `<div class="transition-transform duration-200 hover:scale-110" style="display:flex;flex-direction:column;align-items:center;"><div style="background-color:#ea580c;color:#fff;border:2px solid #fff;box-shadow:0 8px 25px rgba(0,0,0,0.4);border-radius:9999px;padding:4px 10px;font-size:11px;font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap;direction:rtl;"><span>🏁</span><span>وصول: ${line.destination_terminal.name.split("/")[0]}</span></div><div style="width:2px;height:6px;background-color:#ea580c;"></div><div style="width:12px;height:12px;border-radius:50%;background-color:#ea580c;border:2.5px solid #fff;box-shadow:0 0 10px #ea580c;"></div></div>`;
+        const destEl = createTerminalMarkerElement(
+          `وصول: ${line.destination_terminal.name.split("/")[0]}`,
+          "#ea580c",
+          false,
+          "🏁",
+        );
         transitMarkersRef.current.push(
           new maplibregl.Marker({ element: destEl, anchor: "bottom" })
             .setLngLat(line.destination_terminal.coordinates)
@@ -1002,10 +997,11 @@ export default function MapViewer({
 
         line.stops.forEach((stop, idx) => {
           if (idx === 0 || idx === line.stops.length - 1) return;
-          const stopEl = document.createElement("div");
-          stopEl.className = "pointer-events-auto cursor-pointer";
-          stopEl.title = `موقف ${idx + 1}: ${stop.name}`;
-          stopEl.innerHTML = `<div class="transition-transform duration-150 hover:scale-125" style="width:24px;height:24px;border-radius:50%;background-color:#fff;color:#18181b;border:3px solid ${line.color};box-shadow:0 3px 10px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;font-family:monospace;transform-origin:center center;">${idx + 1}</div>`;
+          const stopEl = createStopMarkerElement(
+            idx + 1,
+            line.color,
+            `موقف ${idx + 1}: ${stop.name}`,
+          );
           stopEl.addEventListener("click", (e) => {
             e.stopPropagation();
             map.flyTo({ center: stop.coordinates, zoom: 16, duration: 600 });
@@ -1193,11 +1189,7 @@ export default function MapViewer({
   const handleResetToAllMunicipalities = useCallback(() => {
     clearAdminSelection();
     setShowAdminAreas(true);
-    mapInstanceRef.current?.fitBounds(DAMASCUS_BOUNDS, {
-      padding: { top: 60, bottom: 60, left: 60, right: 60 },
-      duration: 1000,
-      maxZoom: 11.6,
-    });
+  fitDamascusBounds(mapInstanceRef.current);
   }, [clearAdminSelection]);
 
   const handleCloseAdminAreaCard = handleResetToAllMunicipalities;
@@ -1862,12 +1854,7 @@ export default function MapViewer({
           );
           refreshPoiLayer(map, selectedCategoriesRef.current);
           setLoading(false);
-
-          map.fitBounds(DAMASCUS_BOUNDS, {
-            padding: { top: 60, bottom: 60, left: 60, right: 60 },
-            duration: 0,
-            maxZoom: 11.6,
-          });
+fitDamascusBounds(map, 0);
         };
 
         map.once("style.load", onReady);
@@ -2072,34 +2059,28 @@ export default function MapViewer({
     selectedSector,
     refreshPoiLayer,
   ]);
-
-  // فلترة المعالم فورياً حسب التصنيف الفرعي المختار دون وميض أو تأخير
+// فلترة المعالم فورياً حسب التصنيف الفرعي المختار دون وميض أو تأخير
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map?.getLayer("places-poi-pins")) return;
 
     if (selectedPlaceRef.current) {
-      const filter = [
+      setPoiFilter(map, [
         "==",
         ["to-number", ["get", "id"]],
         Number(selectedPlaceRef.current.id),
-      ];
-      map.setFilter("places-poi-pins", filter);
-      if (map.getLayer("places-poi-labels"))
-        map.setFilter("places-poi-labels", filter);
+      ]);
       return;
     }
 
     if (selectedSubcategory) {
-      const filter = ["in", ["get", "sub_category_slug"],
-        ["literal", subcategorySlugs(categories, selectedSubcategory)]];
-      map.setFilter("places-poi-pins", filter);
-      if (map.getLayer("places-poi-labels"))
-        map.setFilter("places-poi-labels", filter);
+      setPoiFilter(map, [
+        "in",
+        ["get", "sub_category_slug"],
+        ["literal", subcategorySlugs(categories, selectedSubcategory)],
+      ]);
     } else {
-      map.setFilter("places-poi-pins", null);
-      if (map.getLayer("places-poi-labels"))
-        map.setFilter("places-poi-labels", null);
+      setPoiFilter(map, null);
     }
   }, [selectedSubcategory, selectedSector, categories]);
 
@@ -2155,11 +2136,7 @@ export default function MapViewer({
     map
       ?.getSource("places-poi-source")
       ?.setData({ type: "FeatureCollection", features: [] });
-    map?.fitBounds(DAMASCUS_BOUNDS, {
-      padding: { top: 60, bottom: 60, left: 60, right: 60 },
-      duration: 1000,
-      maxZoom: 11.6,
-    });
+   fitDamascusBounds(map);
   };
 
   const handleSelectCommandSubcategory = (subSlug: string | null) => {
@@ -2181,11 +2158,7 @@ export default function MapViewer({
       map.setLayoutProperty("selected-street-casing", "visibility", "none");
     if (map.getLayer("selected-street-line"))
       map.setLayoutProperty("selected-street-line", "visibility", "none");
-    map.fitBounds(DAMASCUS_BOUNDS, {
-      padding: { top: 60, bottom: 60, left: 60, right: 60 },
-      duration: 1200,
-      maxZoom: 11.6,
-    });
+   fitDamascusBounds(map, 1200);
   };
 
   // التفاعل مع النقر على معالم الاستدلال الثابتة (Landmark Click Handler)
@@ -2730,36 +2703,36 @@ export default function MapViewer({
     });
   };
 
-  const getCategoryIcon = (slug: string) => {
-    switch (slug) {
-      case "healthcare":
-        return <Hospital className="w-3.5 h-3.5 text-[#e63946]" />;
-      case "education":
-        return <GraduationCap className="w-3.5 h-3.5 text-[#1d3557]" />;
-      case "government":
-        return (
-          <Landmark className="w-3.5 h-3.5 text-[#064239] dark:text-emerald-400" />
-        );
-      case "religious":
-        return <Moon className="w-3.5 h-3.5 text-[#0d9488]" />;
-      case "tourism":
-        return <Sparkles className="w-3.5 h-3.5 text-[#c8a76a]" />;
-      case "public-services":
-        return <Wrench className="w-3.5 h-3.5 text-[#457b9d]" />;
-      case "security":
-        return (
-          <Shield className="w-3.5 h-3.5 text-[#04352e] dark:text-emerald-400" />
-        );
-      case "economy":
-        return <Coins className="w-3.5 h-3.5 text-[#2d6a4f]" />;
-      case "transportation":
-        return <Bus className="w-3.5 h-3.5 text-[#3a6962]" />;
-      default:
-        return (
-          <MapPin className="w-3.5 h-3.5 text-[#064239] dark:text-emerald-400" />
-        );
-    }
-  };
+  // const getCategoryIcon = (slug: string) => {
+  //   switch (slug) {
+  //     case "healthcare":
+  //       return <Hospital className="w-3.5 h-3.5 text-[#e63946]" />;
+  //     case "education":
+  //       return <GraduationCap className="w-3.5 h-3.5 text-[#1d3557]" />;
+  //     case "government":
+  //       return (
+  //         <Landmark className="w-3.5 h-3.5 text-[#064239] dark:text-emerald-400" />
+  //       );
+  //     case "religious":
+  //       return <Moon className="w-3.5 h-3.5 text-[#0d9488]" />;
+  //     case "tourism":
+  //       return <Sparkles className="w-3.5 h-3.5 text-[#c8a76a]" />;
+  //     case "public-services":
+  //       return <Wrench className="w-3.5 h-3.5 text-[#457b9d]" />;
+  //     case "security":
+  //       return (
+  //         <Shield className="w-3.5 h-3.5 text-[#04352e] dark:text-emerald-400" />
+  //       );
+  //     case "economy":
+  //       return <Coins className="w-3.5 h-3.5 text-[#2d6a4f]" />;
+  //     case "transportation":
+  //       return <Bus className="w-3.5 h-3.5 text-[#3a6962]" />;
+  //     default:
+  //       return (
+  //         <MapPin className="w-3.5 h-3.5 text-[#064239] dark:text-emerald-400" />
+  //       );
+  //   }
+  // };
 
   const handleSelectNeighborhoodByName = (neighName: string) => {
     if (!adminGeoJsonRef.current) return;
@@ -3147,128 +3120,20 @@ export default function MapViewer({
         </div>
       </div>
 
-      {/* 5. بطاقة معلومات المنطقة الإدارية المختارة (عند النقر على أي حي أو بلدية - وسط اليسار كبطاقة عائمة) */}
+     {/* 5. بطاقة معلومات المنطقة الإدارية المختارة */}
       {selectedArea && !selectedPlace && !routingDestination && (
-        <div
-          className="fixed sm:absolute top-1/2 -translate-y-1/2 inset-x-3 sm:inset-x-auto sm:left-4 z-20 sm:w-84 max-h-[80vh] overflow-y-auto bg-[#fdfbf7]/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 shadow-2xl border border-[#064239]/20 dark:border-white/10 animate-in fade-in duration-200 pb-safe"
-          dir="rtl"
-        >
-          <div className="flex items-start justify-between gap-3 border-b border-black/5 dark:border-white/5 pb-3 mb-3.5">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#064239] text-[#f7f4ed] flex items-center justify-center shadow-xs shrink-0 mt-0.5">
-                <Landmark className="w-5 h-5 text-[#c8a76a]" />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#064239]/10 text-[#064239] dark:bg-emerald-950/60 dark:text-emerald-300">
-                    {selectedArea.level === 9
-                      ? "بلدية / دائرة خدمية"
-                      : "حي سكني"}
-                  </span>
-                  <span className="text-[11px] text-zinc-400 font-mono">
-                    #{selectedArea.code}
-                  </span>
-                </div>
-                <h3 className="text-base font-extrabold text-[#064239] dark:text-emerald-400 mt-1">
-                  {selectedArea.name_ar}
-                </h3>
-                {selectedArea.name_en && (
-                  <p className="text-xs text-zinc-500 font-medium">
-                    {selectedArea.name_en}
-                  </p>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleCloseAdminAreaCard}
-              className="w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 flex items-center justify-center text-zinc-500 dark:text-zinc-300 transition-colors cursor-pointer shrink-0"
-              title="إغلاق بطاقة المنطقة"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="space-y-2 text-xs bg-[#f7f4ed] dark:bg-zinc-800/60 p-3 rounded-2xl border border-[#064239]/10 text-zinc-600 dark:text-zinc-300">
-            {selectedArea.level === 10 && selectedArea.parent_name_ar && (
-              <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
-                <span className="text-zinc-500 dark:text-zinc-400">
-                  البلدية التابع لها:
-                </span>
-                <button
-                  type="button"
-                  onClick={handleResetToMunicipality}
-                  className="font-bold text-[#064239] dark:text-emerald-300 hover:underline cursor-pointer"
-                >
-                  {selectedArea.parent_name_ar}
-                </button>
-              </div>
-            )}
-            <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
-              <span className="text-zinc-500 dark:text-zinc-400">
-                المحافظة:
-              </span>
-              <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                محافظة دمشق
-              </span>
-            </div>
-            <div className="flex items-center justify-between py-1">
-              <span className="text-zinc-500 dark:text-zinc-400">
-                حالة التوثيق:
-              </span>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                معتمد رسمياً
-              </span>
-            </div>
-
-            {/* في حال اختيار بلدية: عرض أحيائها كأزرار تفاعلية سريعة */}
-            {selectedArea.level === 9 && childNeighborhoods.length > 0 && (
-              <div className="pt-2 border-t border-black/5 dark:border-white/5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
-                  <span>الأحياء التابعة ({childNeighborhoods.length}):</span>
-                  <span className="text-[10px] text-[#064239] dark:text-emerald-400 font-normal">
-                    انقر للتقريب
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto no-scrollbar py-0.5">
-                  {childNeighborhoods.map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => {
-                        const feat = adminFeatures.find(
-                          (f) => Number(f.properties?.id) === Number(n.id),
-                        );
-                        handleSelectNeighborhood(n, feat);
-                      }}
-                      className="px-2 py-0.5 text-[11px] rounded-lg bg-white dark:bg-zinc-800 border border-black/10 dark:border-white/10 hover:border-[#064239] dark:hover:border-emerald-400 hover:text-[#064239] dark:hover:text-emerald-300 font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
-                    >
-                      {n.name_ar}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* في حال اختيار حي: زر العودة السريعة للبلدية الحاضنة */}
-            {selectedArea.level === 10 && (
-              <div className="pt-2 border-t border-black/5 dark:border-white/5">
-                <button
-                  type="button"
-                  onClick={handleResetToMunicipality}
-                  className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-[#064239]/10 hover:bg-[#064239]/20 text-[#064239] dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 font-bold text-xs transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>
-                    العودة لكافة أحياء{" "}
-                    {selectedArea.parent_name_ar || "البلدية"}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <AdminAreaCard
+          area={selectedArea}
+          childNeighborhoods={childNeighborhoods}
+          onClose={handleCloseAdminAreaCard}
+          onResetToMunicipality={handleResetToMunicipality}
+          onSelectNeighborhood={(n) => {
+            const feat = adminFeatures.find(
+              (f) => Number(f.properties?.id) === Number(n.id),
+            );
+            handleSelectNeighborhood(n, feat);
+          }}
+        />
       )}
 
       {/* 6. بطاقة تفاصيل المكان (Market Card Drawer) */}
