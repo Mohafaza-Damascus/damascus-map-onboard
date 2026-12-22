@@ -7938,7 +7938,7 @@
                 "pcode": null,
                 "level": 9,
                 "level_name": "بلدية",
-                "name_ar": "  المهاجرين",
+                "name_ar": "المهاجرين",
                 "name_en": "Al-Muhajireen Municipality",
                 "parent_id": 27,
                 "parent_name_ar": "دمشق",
@@ -20304,7 +20304,7 @@
                 "name_ar": "حي أبو رمانة",
                 "name_en": "Abu Rummaneh",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13289446,
@@ -23358,7 +23358,7 @@
                 "name_ar": "حي الحبوبي",
                 "name_en": "Al-Haboubi",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13289447,
@@ -25398,7 +25398,7 @@
                 "name_ar": "حي الروضة",
                 "name_en": "Al-Rawda",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13289448,
@@ -26331,7 +26331,7 @@
                 "name_ar": "حي الشهداء",
                 "name_en": "Al-Shuhada",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13338691,
@@ -26590,7 +26590,7 @@
                 "name_ar": "حي الشيخ محي الدين",
                 "name_en": "Sheikh Muhyi al-Din",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13338690,
@@ -34061,7 +34061,7 @@
                 "name_ar": "حي المالكي",
                 "name_en": "Al-Maliki",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13288839,
@@ -35030,7 +35030,7 @@
                 "name_ar": "حي المدارس",
                 "name_en": "Al-Madaris",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13338692,
@@ -35365,7 +35365,7 @@
                 "name_ar": "حي المرابط",
                 "name_en": "Al-Murabit",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13288840,
@@ -35716,7 +35716,7 @@
                 "name_ar": "حي المزرعة",
                 "name_en": "Al-Mazraa",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13338558,
@@ -36414,7 +36414,7 @@
                 "name_ar": "حي المصطبة",
                 "name_en": "Al-Mastaba",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13289444,
@@ -51760,7 +51760,7 @@
                 "name_ar": "حي شورى",
                 "name_en": "Shura",
                 "parent_id": 357,
-                "parent_name_ar": "  المهاجرين",
+                "parent_name_ar": "المهاجرين",
                 "boundary_source": {
                     "type": "osm_relation",
                     "relation_id": 13289445,
