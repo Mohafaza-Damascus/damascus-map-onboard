@@ -17,24 +17,19 @@ export const EMPTY: GeoData = {
   features: [],
 }
 
-// منجهّز الستايل: الـ tiles من الباك إند، والخطوط من الفرونت (Noto Sans)
+export const MAP_FONT = 'Klokantech Noto Sans Regular'
+
+// نفس ستايل خريطة الموقع. الروابط لازم تكون كاملة لأن الـ worker ما بيفهم الروابط النسبية.
 export function buildStyle(): StyleSpecification {
   const style = structuredClone(baseStyle) as unknown as StyleSpecification
+  const api = new URL(API_URL, window.location.origin).href.replace(/\/$/, '')
 
-  style.glyphs = `${window.location.origin}/fonts/{fontstack}/{range}.pbf`
+  style.glyphs = `${api}/fonts/{fontstack}/{range}.pbf`
+  style.sprite = `${window.location.origin}/sprites/ofm`
 
-  const tiles = style.sources['openmaptiles'] as { tiles?: string[] } | undefined
-  if (tiles) tiles.tiles = [`${API_URL}/tiles/damascus/{z}/{x}/{y}`]
-
-  style.layers.forEach((layer) => {
-    const layout = (layer as { layout?: Record<string, unknown> }).layout
-    const fonts = layout?.['text-font'] as string[] | undefined
-    if (layout && fonts) {
-      layout['text-font'] = [
-        fonts.join(' ').includes('Bold') ? 'Noto Sans Bold' : 'Noto Sans Regular',
-      ]
-    }
-  })
+  const tiles = style.sources['openmaptiles'] as { tiles?: string[] }
+  tiles.tiles = [`${api}/tiles/damascus/{z}/{x}/{y}`]
+  style.sources['database-streets'] = { type: 'geojson', data: `${api}/streets/geojson` }
 
   return style
 }
@@ -67,7 +62,7 @@ export function addRouteLayers(map: MapLibreMap) {
       'symbol-spacing': 500,
       'text-field': ['get', 'route_name'],
       'text-size': 12,
-      'text-font': ['Noto Sans Bold'],
+      'text-font': [MAP_FONT],
     },
     paint: {
       'text-color': ['get', 'color'],
@@ -82,6 +77,6 @@ export function addRouteLayers(map: MapLibreMap) {
     type: 'line',
     source: 'draft',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#2563eb', 'line-width': 6 },
+    paint: { 'line-color': '#b8912e', 'line-width': 6 },
   })
 }

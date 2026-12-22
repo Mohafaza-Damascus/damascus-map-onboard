@@ -11,7 +11,7 @@ import { nearestIdx, sampleWaypoints } from '../lib/geo'
 import { EMPTY, setSourceData } from '../map/setup'
 import type { Direction, LineGeometry, LngLat, MapRoute } from '../types'
 
-const DEFAULT_COLOR = '#2563eb'
+const DEFAULT_COLOR = '#3a6962'
 
 // منطق رسم وتعديل خط: النقاط على الخريطة + حساب المسار + الحفظ
 export function useRouteEditor(

@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowRightIcon } from '@phosphor-icons/react'
 import * as maplibregl from 'maplibre-gl'
 import {
   getBusRouteVersions,
@@ -134,7 +135,7 @@ export default function BusRouteVersionsPage({
             className="bus-versions-back"
             onClick={onBack}
           >
-            → العودة إلى الباصات
+            <ArrowRightIcon weight="bold" aria-hidden="true" /> العودة إلى الباصات
           </button>
 
           <h2>

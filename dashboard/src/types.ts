@@ -9,6 +9,7 @@ export type Page =
   | 'places'
   | 'places-new'
   | 'places-edit'
+  | 'fares'
 
 // [longitude, latitude]
 export type LngLat = [number, number]

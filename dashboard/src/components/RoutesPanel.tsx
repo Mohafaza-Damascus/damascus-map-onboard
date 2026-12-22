@@ -1,4 +1,4 @@
-
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import type { RouteEditor } from '../hooks/useRouteEditor'
 import type { MapRoute } from '../types'
 
@@ -23,8 +23,8 @@ export default function RoutesPanel({ routes, editor, onDelete }: Props) {
     <aside className="routes-editor-side">
       {!editor.editing ? (
         <>
-          <button type="button" onClick={editor.startNew}>
-            + إضافة خط جديد
+          <button type="button" className="btn btn-primary" onClick={editor.startNew}>
+            <PlusIcon size={16} weight="bold" aria-hidden="true" /> إضافة خط جديد
           </button>
 
           {routes.map((r) => (
@@ -36,12 +36,11 @@ export default function RoutesPanel({ routes, editor, onDelete }: Props) {
 
               <span>
                 {r.route_name}
-                {' — '}
-                {r.direction}
+                <small>{r.direction}</small>
               </span>
 
-              <button type="button" onClick={() => editor.startEdit(r)}>
-                تعديل
+              <button type="button" className="btn btn-icon" aria-label={`تعديل ${r.route_name} ${r.direction}`} title="تعديل" onClick={() => editor.startEdit(r)}>
+                <PencilSimpleIcon size={18} weight="fill" aria-hidden="true" />
               </button>
               
               {!routes.some(
@@ -51,6 +50,7 @@ export default function RoutesPanel({ routes, editor, onDelete }: Props) {
               ) && (
                 <button
                   type="button"
+                  className="btn btn-wide"
                   onClick={() =>
                     editor.startAddDirection(
                       r,
@@ -58,12 +58,12 @@ export default function RoutesPanel({ routes, editor, onDelete }: Props) {
                     )
                   }
                 >
-                  + إضافة الاتجاه الآخر
+                  إضافة الاتجاه الآخر
                 </button>
               )}
 
-              <button type="button" onClick={() => onDelete(r)}>
-                حذف
+              <button type="button" className="btn btn-icon btn-danger" aria-label={`حذف ${r.route_name} ${r.direction}`} title="حذف" onClick={() => onDelete(r)}>
+                <TrashIcon size={18} weight="fill" aria-hidden="true" />
               </button>
             </div>
           ))}
@@ -159,6 +159,7 @@ export default function RoutesPanel({ routes, editor, onDelete }: Props) {
 
           <button
             type="button"
+            className="btn"
             onClick={editor.undo}
             disabled={editor.count === 0 || editor.saving}
           >
@@ -167,6 +168,7 @@ export default function RoutesPanel({ routes, editor, onDelete }: Props) {
 
           <button
             type="button"
+            className="btn btn-primary"
             onClick={editor.save}
             disabled={!canSave}
           >
@@ -175,6 +177,7 @@ export default function RoutesPanel({ routes, editor, onDelete }: Props) {
 
           <button
             type="button"
+            className="btn"
             onClick={editor.cancel}
             disabled={editor.saving}
           >

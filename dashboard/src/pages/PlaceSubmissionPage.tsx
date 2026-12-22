@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { CheckIcon } from '@phosphor-icons/react'
+import logo from '../assets/logo.png'
 import PlaceForm from '../components/places/PlaceForm'
 import { createSubmissionApi, type SubmissionMetadata } from '../services/placeSubmissionApi'
 import type { Place, PlacePage } from '../types/places'
@@ -48,7 +50,7 @@ export default function PlaceSubmissionPage() {
   const switchMode = (next: 'add' | 'edit') => { setMode(next); setSelected(null); setSaved(null); setError('') }
 
   return <main dir="rtl" className="place-submission">
-    <header><span>دليل دمشق</span><h1>{mode === 'add' ? 'إضافة موقع' : 'تعديل موقع'}</h1>
+    <header><img src={logo} alt="محافظة دمشق" width={92} height={89} /><span>دليل دمشق</span><h1>{mode === 'add' ? 'إضافة موقع' : 'تعديل موقع'}</h1>
       <nav className="submission-tabs" aria-label="إدارة المواقع">
         <button type="button" aria-current={mode === 'add' ? 'page' : undefined} onClick={() => switchMode('add')}>إضافة موقع</button>
         <button type="button" aria-current={mode === 'edit' ? 'page' : undefined} onClick={() => switchMode('edit')}>تعديل موقع</button>
@@ -57,7 +59,7 @@ export default function PlaceSubmissionPage() {
     </header>
     {error && <section className="places-panel"><p role="alert" className="places-error">{error}</p><button onClick={() => { setError(''); setAttempt(a => a + 1) }}>إعادة المحاولة</button></section>}
     {!metadata && !error && <p role="status">جارٍ تحميل النموذج…</p>}
-    {metadata && !error && saved && <section className="places-panel submission-success" role="status"><span className="success-check" aria-hidden="true">✓</span><h2>تم حفظ المكان بنجاح</h2><p>{saved.title_ar}</p><button onClick={() => { setSaved(null); setSelected(null) }}>{mode === 'add' ? 'إضافة مكان آخر' : 'تعديل مكان آخر'}</button></section>}
+    {metadata && !error && saved && <section className="places-panel submission-success" role="status"><span className="success-check" aria-hidden="true"><CheckIcon weight="bold" /></span><h2>تم حفظ المكان بنجاح</h2><p>{saved.title_ar}</p><button onClick={() => { setSaved(null); setSelected(null) }}>{mode === 'add' ? 'إضافة مكان آخر' : 'تعديل مكان آخر'}</button></section>}
     {metadata && !error && !saved && mode === 'edit' && !selected && <section className="places-panel submission-picker">
       <label htmlFor="submission-search">اسم الموقع</label>
       <input id="submission-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن موقع…" />
