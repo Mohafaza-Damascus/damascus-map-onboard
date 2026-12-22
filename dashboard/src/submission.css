@@ -2,13 +2,12 @@
   min-height: 100vh;
   padding: 28px clamp(16px, 4vw, 64px);
   box-sizing: border-box;
-  background: #f4f6f2;
+  background: var(--paper);
   color: #183f36;
-  font: 15px/1.7 'Segoe UI', Tahoma, Arial, sans-serif;
+  font: 16px/1.7 var(--sans);
   letter-spacing: 0;
   color-scheme: light;
-  --text-h: #123e33;
-  --heading: 'Segoe UI', Tahoma, Arial, sans-serif;
+  --text-h: #064239;
 }
 .place-submission > header { border-bottom: 2px solid #c8a76a; margin-bottom: 24px; padding-bottom: 12px; }
 .place-submission > header span { color: #7b6338; }
@@ -17,24 +16,24 @@
 .submission-picker input { display: block; width: 100%; margin: 8px 0 16px; padding: 12px; }
 .place-submission h1 { margin: 6px 0; font-size: clamp(26px, 3vw, 36px); font-weight: 700; line-height: 1.35; letter-spacing: 0; }
 .place-submission .places-split { grid-template-columns: minmax(320px, 480px) minmax(0, 1fr); }
-.place-submission button { font: inherit; font-weight: 600; cursor: pointer; border: 1px solid #ccdcd2; border-radius: 10px; padding: 10px 18px; background: #fff; color: #075344; transition: background .15s, border-color .15s, box-shadow .15s; }
+.place-submission button { font: inherit; font-weight: 600; cursor: pointer; border: 1px solid #ccdcd2; border-radius: 10px; padding: 10px 18px; background: #fff; color: #064239; transition: background .15s, border-color .15s, box-shadow .15s; }
 .place-submission button:hover:not(:disabled) { background: #edf5ef; border-color: #8eaf9b; }
 .place-submission button:focus-visible { outline: 3px solid #c8a76a80; outline-offset: 3px; }
 .place-submission button:disabled { opacity: .5; cursor: not-allowed; }
 .place-submission .submission-tabs button { border-color: transparent; background: transparent; padding: 8px 18px; }
-.place-submission .submission-tabs button[aria-current="page"] { background: #075344; color: #fff; box-shadow: 0 3px 8px #06423920; }
+.place-submission .submission-tabs button[aria-current="page"] { background: #064239; color: #fff; box-shadow: 0 3px 8px #06423920; }
 .submission-success { max-width: 600px; margin: 48px auto; text-align: center; }
 .submission-policy { color: #52675e; }
 @media (max-width: 800px) { .place-submission .places-split { grid-template-columns: 1fr; } }
 
 /* Form-only styles: the transport dashboard and map layers are unaffected. */
-.place-submission { background: radial-gradient(ellipse at top right, #e7f0e9, transparent 55%), #f5f7f5; }
-.place-submission > header { max-width: 1440px; margin: 0 auto 24px; box-sizing: border-box; padding: 22px 28px; background: #ffffffdc; border: 1px solid #dce7df; border-inline-start: 4px solid #bda16a; border-radius: 18px; }
+.place-submission { background: var(--paper); }
+.place-submission > header { max-width: 1440px; margin: 0 auto 24px; box-sizing: border-box; padding: 22px 28px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; }
 .place-submission > header > span { font-size: 12px; font-weight: 700; }
 .place-submission > header > p { color: #61766d; font-size: 14px; }
 .place-submission .places-split { max-width: 1440px; margin: auto; gap: 28px; }
 .place-entry .place-form { max-height: none; overflow: visible; padding: 28px; border-radius: 20px; box-shadow: 0 8px 30px #06423908; }
-.place-entry h2 { margin: 0 0 10px; font-size: 21px; font-weight: 700; color: #123e33; line-height: 1.5; }
+.place-entry h2 { margin: 0 0 10px; font-size: 21px; font-weight: 700; color: #064239; line-height: 1.5; }
 .place-entry .form-intro, .place-entry .form-hint { color: #61766d; line-height: 1.8; }
 .place-entry .form-section-title { display: flex; align-items: center; gap: 10px; padding-top: 20px; border-top: 1px solid #e5ede7; font-size: 16px; }
 .form-section-title > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #eaf2ec; color: #064239; }
@@ -52,8 +51,8 @@
 .place-entry .form-save-bar { position: sticky; bottom: 0; z-index: 1; padding: 16px 0 8px; border-top: 1px solid #e2ebe5; background: #fff; box-shadow: 0 -12px 20px #ffffffed; display: flex; flex-wrap: wrap; gap: 10px; }
 .place-entry .form-save-bar p { flex-basis: 100%; font-size: 12px; }
 .form-save-bar p { margin: 0 0 8px; color: #61766d; }
-.place-entry .form-save-bar .places-primary { flex: 1; min-height: 46px; background: #075344; color: #fff; border-color: #075344; font-weight: bold; box-shadow: 0 4px 12px #07534420; }
-.place-entry .form-save-bar .places-primary:hover:not(:disabled) { background: #043e33; }
+.place-entry .form-save-bar .places-primary { flex: 1; min-height: 46px; background: #064239; color: #fff; border-color: #064239; font-weight: bold; box-shadow: 0 4px 12px #06423920; }
+.place-entry .form-save-bar .places-primary:hover:not(:disabled) { background: #04352e; }
 .place-entry button:hover:not(:disabled) { filter: brightness(.94); }
 .place-entry button:focus-visible { outline: 3px solid #c8a76a; outline-offset: 3px; }
 .location-guide { position: sticky; top: 20px; align-self: start; background: white; border: 1px solid #dde6e1; border-radius: 20px; padding: 22px; min-width: 0; }
@@ -102,3 +101,7 @@
   .place-create .hours-shortcuts { flex-direction: column; }
   .place-create .form-section-title { gap: 8px; font-size: 14px; }
 }
+.place-submission > header { border-radius: 24px; }
+.place-submission > header > img { float: inline-end; height: auto; }
+.success-check svg { font-size: 28px; }
+@media (max-width: 800px) { .place-submission > header > img { width: 60px; } }

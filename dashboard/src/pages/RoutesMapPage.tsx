@@ -65,9 +65,7 @@ export default function RoutesMapPage({ startAdding = false }: { startAdding?: b
   }
 
   return (
-    <section className="welcome-card">
-      <h2>المسارات</h2>
-
+    <section>
       <div className="routes-editor">
         <div ref={mapEl} className="routes-editor-map" />
         <RoutesPanel routes={routes} editor={editor} onDelete={handleDelete} />

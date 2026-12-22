@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import type { GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { buildStyle, DAMASCUS_CENTER } from '../../map/setup'
+import '../../map/engine'
+import { buildStyle, DAMASCUS_CENTER, MAP_FONT } from '../../map/setup'
 import type { Place, PlacesGeoJSON } from '../../types/places'
 
 type Props = {
@@ -25,9 +26,9 @@ export default function PlacesMap(props: Props) {
     map.on('load', () => {
       map.addSource('admin-places', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterMaxZoom: 14, clusterRadius: 45 })
       map.addLayer({ id: 'admin-places-clusters', type: 'circle', source: 'admin-places', filter: ['has', 'point_count'], paint: { 'circle-color': '#064239', 'circle-radius': 20 } })
-      map.addLayer({ id: 'admin-places-count', type: 'symbol', source: 'admin-places', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Regular'], 'text-size': 12 }, paint: { 'text-color': '#fff' } })
+      map.addLayer({ id: 'admin-places-count', type: 'symbol', source: 'admin-places', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': [MAP_FONT], 'text-size': 12 }, paint: { 'text-color': '#fff' } })
       map.addLayer({ id: 'admin-places-points', type: 'circle', source: 'admin-places', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': ['get', 'color'], 'circle-radius': 7, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } })
-      map.addLayer({ id: 'admin-places-labels', type: 'symbol', source: 'admin-places', minzoom: 14, filter: ['!', ['has', 'point_count']], layout: { 'text-field': ['get', 'title'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 1.4] }, paint: { 'text-color': '#064239', 'text-halo-color': '#fff', 'text-halo-width': 2 } })
+      map.addLayer({ id: 'admin-places-labels', type: 'symbol', source: 'admin-places', minzoom: 14, filter: ['!', ['has', 'point_count']], layout: { 'text-field': ['get', 'title'], 'text-font': [MAP_FONT], 'text-size': 12, 'text-offset': [0, 1.4] }, paint: { 'text-color': '#064239', 'text-halo-color': '#fff', 'text-halo-width': 2 } })
       setReady(true); bounds()
     })
     map.on('moveend', bounds)

@@ -9,6 +9,7 @@ import PlacesExplorerPage from './pages/PlacesExplorerPage'
 import EditPlacePage from './pages/EditPlacePage'
 import HomePage from './pages/HomePage'
 import DashboardPage from './pages/DashboardPage'
+import FaresPage from './pages/FaresPage'
 import RoutesListPage from './pages/RoutesListPage'
 import RoutesMapPage from './pages/RoutesMapPage'
 import BusRouteVersionsPage from './pages/BusRouteVersionsPage'
@@ -27,6 +28,18 @@ const paths: Record<Page, string> = {
   places: '/admin/places',
   'places-new': '/admin/places/new',
   'places-edit': '/admin/places/edit',
+  fares: '/admin/fares',
+}
+
+const titles: Partial<Record<Page, string>> = {
+  dashboard: 'لوحة التحكم',
+  places: 'الأماكن',
+  'places-edit': 'الأماكن',
+  routes: 'خطوط النقل',
+  'routes-versions': 'خطوط النقل',
+  'routes-map': 'المسارات',
+  'routes-new': 'المسارات',
+  fares: 'الأجور',
 }
 
 const currentPage = (): Page => {
@@ -45,6 +58,12 @@ function App() {
   const navigate = (next: Page) => {
     window.history.pushState({}, '', paths[next])
     setPage(next)
+  }
+
+  const openPlaces = (filters: Record<string, string>) => {
+    const query = new URLSearchParams(filters).toString()
+    window.history.pushState({}, '', query ? `${paths.places}?${query}` : paths.places)
+    setPage('places')
   }
 
   const openBusVersions = (
@@ -92,24 +111,12 @@ function App() {
 
       <div className="dashboard-main">
         <header className="dashboard-header">
-          <div>
-            <h1>لوحة التحكم</h1>
-            <p>إدارة ومتابعة نظام النقل العام</p>
-          </div>
-
-          <div className="dashboard-user">
-            <span className="user-icon">م</span>
-
-            <div>
-              <strong>مسؤول النظام</strong>
-              <small>مدير النظام</small>
-            </div>
-          </div>
+          <h1>{titles[page]}</h1>
         </header>
 
         <main className="dashboard-content">
           {page === 'dashboard' && (
-            <DashboardPage />
+            <DashboardPage onOpenPlaces={openPlaces} onOpenRoutes={() => navigate('routes')} />
           )}
 
           {page === 'routes' && (
@@ -131,6 +138,8 @@ function App() {
               onBack={() => navigate('routes')}
             />
           )}
+
+          {page === 'fares' && <FaresPage />}
 
           {page === 'places' && (
             <PlacesExplorerPage

@@ -1,14 +1,16 @@
+import { BusIcon, ChartBarIcon, CoinsIcon, MapPinIcon, PathIcon } from '@phosphor-icons/react'
+import type { Icon } from '@phosphor-icons/react'
+import logo from '../assets/logo.png'
 import type { Page } from '../types'
 
-type NavItem = { page: Page | null; icon: string; label: string }
+type NavItem = { page: Page; icon: Icon; label: string; also?: Page[] }
 
-// page = null يعني الصفحة لسا ما انعملت
 const NAV_ITEMS: NavItem[] = [
-  { page: 'dashboard', icon: '▦', label: 'لوحة التحكم' },
-  { page: 'routes', icon: '🚌', label: 'خطوط النقل' },
-  { page: 'routes-map', icon: '🗺', label: 'المسارات' },
-  { page: null, icon: '💰', label: 'الأجور' },
-  { page: null, icon: '⚙', label: 'الإعدادات' },
+  { page: 'dashboard', icon: ChartBarIcon, label: 'لوحة التحكم' },
+  { page: 'places', icon: MapPinIcon, label: 'الأماكن', also: ['places-edit'] },
+  { page: 'routes', icon: BusIcon, label: 'خطوط النقل', also: ['routes-versions'] },
+  { page: 'routes-map', icon: PathIcon, label: 'المسارات', also: ['routes-new'] },
+  { page: 'fares', icon: CoinsIcon, label: 'الأجور' },
 ]
 
 type Props = {
@@ -20,32 +22,27 @@ export default function Sidebar({ active, onNavigate }: Props) {
   return (
     <aside className="sidebar">
       <div className="sidebar-logo">
-        <div className="logo-icon">ط</div>
-
-        <div>
-          <h2>طريقي</h2>
-          <span>نظام النقل العام</span>
-        </div>
+        <img src={logo} alt="محافظة دمشق" width={84} height={82} />
+        <h2>دليل دمشق</h2>
       </div>
 
-      <nav className="sidebar-nav">
-        {NAV_ITEMS.map(({ page, icon, label }) => (
-          <button
-            key={label}
-            type="button"
-            className={`nav-item ${page !== null && page === active ? 'active' : ''}`}
-            onClick={page ? () => onNavigate(page) : undefined}
-          >
-            <span>{icon}</span>
-            {label}
-          </button>
-        ))}
+      <nav className="sidebar-nav" aria-label="أقسام لوحة الإدارة">
+        {NAV_ITEMS.map(({ page, icon: ItemIcon, label, also }) => {
+          const current = page === active || Boolean(also?.includes(active))
+          return (
+            <button
+              key={page}
+              type="button"
+              className={`nav-item ${current ? 'active' : ''}`}
+              aria-current={current ? 'page' : undefined}
+              onClick={() => onNavigate(page)}
+            >
+              <ItemIcon size={21} weight="fill" aria-hidden="true" />
+              {label}
+            </button>
+          )
+        })}
       </nav>
-
-      <div className="sidebar-footer">
-        لوحة إدارة النقل
-        <small>الإصدار 1.0</small>
-      </div>
     </aside>
   )
 }

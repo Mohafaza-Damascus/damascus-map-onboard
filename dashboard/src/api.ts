@@ -149,6 +149,13 @@ export const updateRoute = (id: number, payload: RouteUpdatePayload) =>
     },
   )
 
+// تعديل الأجرة فقط، بدون إعادة حساب المسار ولا إنشاء إصدار جديد
+export const updateFare = (routeId: number, price: number) =>
+  request<{ message: string }>(`/admin/routes/${routeId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ price }),
+  })
+
 export const deleteRoute = (id: number) =>
   request<{ id: number; bus_id: number; deleted: boolean; is_active: boolean }>(
     `/admin/routes/${id}`,

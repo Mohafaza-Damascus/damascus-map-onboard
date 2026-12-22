@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { ArrowDownLeftIcon, ArrowUpRightIcon, CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 import { getBuses } from '../api'
+import { formatNumber } from '../lib/format'
 import type { BusSummary, Direction } from '../types'
 
 type Props = {
@@ -66,6 +68,7 @@ export default function RoutesListPage({
               <button
                 type="button"
                 className="bus-card-main"
+                aria-expanded={expanded}
                 onClick={() => {
                   setSelectedBusId(expanded ? null : bus.id)
                 }}
@@ -78,7 +81,7 @@ export default function RoutesListPage({
                 <span className="bus-card-info">
                   <strong>{bus.name}</strong>
                   <small>
-                    الأجرة: {Number(bus.new_price).toLocaleString('ar-SY')} ل.س
+                    الأجرة: {formatNumber(Number(bus.new_price))} ل.س
                   </small>
                 </span>
 
@@ -91,7 +94,7 @@ export default function RoutesListPage({
                 </span>
 
                 <span className="bus-expand-icon">
-                  {expanded ? '−' : '+'}
+                  {expanded ? <CaretUpIcon weight="bold" /> : <CaretDownIcon weight="bold" />}
                 </span>
               </button>
 
@@ -104,7 +107,7 @@ export default function RoutesListPage({
                       type="button"
                       onClick={() => onSelectDirection(bus, 'ذهاب')}
                     >
-                      <span>↗</span>
+                      <ArrowUpRightIcon weight="bold" aria-hidden="true" />
                       الذهاب
                     </button>
 
@@ -112,7 +115,7 @@ export default function RoutesListPage({
                       type="button"
                       onClick={() => onSelectDirection(bus, 'إياب')}
                     >
-                      <span>↙</span>
+                      <ArrowDownLeftIcon weight="bold" aria-hidden="true" />
                       الإياب
                     </button>
                   </div>

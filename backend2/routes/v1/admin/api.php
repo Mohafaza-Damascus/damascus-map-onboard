@@ -7,6 +7,10 @@ use App\Http\Controllers\Api\Admin\MapAssetController;
 use App\Http\Controllers\Api\Admin\PlaceSubmissionMediaUploadController;
 use App\Http\Controllers\Api\Admin\PlaceSubmissionController;
 use App\Http\Controllers\Api\Admin\BusController;
+use App\Http\Controllers\Api\Admin\StatsController;
+
+Route::get('admin/stats', [StatsController::class, 'index'])
+    ->name('admin.stats');
 
 Route::prefix('admin/places')->group(function () {
 

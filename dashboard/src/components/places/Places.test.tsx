@@ -33,6 +33,7 @@ class FakeMarker {
   getLngLat() { return { lng: this.coordinates[0], lat: this.coordinates[1] } }
   remove() { this.removed = true }
 }
+vi.mock('../../map/engine', () => ({}))
 vi.mock('maplibre-gl', () => ({ Map: class { constructor() { return new FakeMap() } }, Marker: class { constructor() { return new FakeMarker() } }, NavigationControl: class {} }))
 vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
 

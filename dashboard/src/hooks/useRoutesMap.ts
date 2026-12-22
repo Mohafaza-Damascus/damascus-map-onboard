@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import * as maplibregl from 'maplibre-gl'
+import '../map/engine'
 import { DAMASCUS_CENTER, addRouteLayers, buildStyle } from '../map/setup'
 
 // بينشئ الخريطة مرة وحدة بس، وبيرجّع العنصر اللي لازم نربطه بالـ div
