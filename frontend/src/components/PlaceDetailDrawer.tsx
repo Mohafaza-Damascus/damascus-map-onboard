@@ -20,25 +20,14 @@ import {
   CheckCircle2,
   Share2,
   Send,
-  Building2,
-  Hospital,
-  GraduationCap,
-  Landmark,
-  Sparkles,
-  Wrench,
-  Shield,
-  Coins,
-  Bus,
   ExternalLink,
   Info,
   ChevronDown,
   Video,
-  ImageIcon,
   Maximize2,
   ChevronLeft,
   ChevronRight,
-  Moon,
-  Church,
+
 } from "lucide-react";
 import { getAssetPath } from "@/lib/api-config";
 
@@ -75,7 +64,7 @@ export interface PlaceDetailData {
     email?: string;
     website?: string;
     social_media?: Record<string, string>;
-    opening_hours?: any;
+    opening_hours?: unknown;
   };
   is_verified: boolean;
   media: Array<{
@@ -164,14 +153,13 @@ export default function PlaceDetailDrawer({
   place,
   onClose,
   onStartRouting,
-  onZoomToPlace,
   onSelectNeighborhood,
 }: PlaceDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
   const [showDescription, setShowDescription] = useState(false);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [isScrolled, setIsScrolled] = useState(false);
+  // const [isScrolled, setIsScrolled] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [closingPlaceId, setClosingPlaceId] = useState<number | null>(null);
   const localDay = useSyncExternalStore<number | null>(
@@ -200,12 +188,7 @@ export default function PlaceDetailDrawer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [lightboxIndex, place, mediaCount]);
 
-  useEffect(() => {
-    setActiveMediaIndex(0);
-    setLightboxIndex(null);
-    setIsScrolled(false);
-    setClosingPlaceId(null);
-  }, [place?.id]);
+
 
   if (!place) return null;
 
@@ -224,30 +207,30 @@ export default function PlaceDetailDrawer({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const getCategoryIcon = (slug: string) => {
-    switch (slug) {
-      case "healthcare":
-        return <Hospital className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "education":
-        return <GraduationCap className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "government":
-        return <Landmark className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "religious":
-        return <Moon className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "tourism":
-        return <Sparkles className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "public-services":
-        return <Wrench className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "security":
-        return <Shield className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "economy":
-        return <Coins className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      case "transportation":
-        return <Bus className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-      default:
-        return <Building2 className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
-    }
-  };
+ 
+  //   switch (slug) {
+  //     case "healthcare":
+  //       return <Hospital className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "education":
+  //       return <GraduationCap className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "government":
+  //       return <Landmark className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "religious":
+  //       return <Moon className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "tourism":
+  //       return <Sparkles className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "public-services":
+  //       return <Wrench className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "security":
+  //       return <Shield className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "economy":
+  //       return <Coins className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     case "transportation":
+  //       return <Bus className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //     default:
+  //       return <Building2 className="w-4 h-4 text-[#064239] drop-shadow-[0_0_2px_white]" />;
+  //   }
+  // };
   const activeMedia =
     place.media && place.media.length > 0
       ? place.media[activeMediaIndex]
@@ -463,7 +446,7 @@ export default function PlaceDetailDrawer({
             </div>
           )}
           <div
-  onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 100)}
+  // onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 100)}
   className="map-place-card-content p-3.5 sm:p-4 space-y-3"
 >
             <div className="flex items-start justify-between gap-2">
@@ -681,11 +664,7 @@ export default function PlaceDetailDrawer({
                           ([network, url]) => (
                             <a
                               key={network}
-                              href={
-                                String(url).startsWith("http")
-                                  ? String(url)
-                                  : `https://${url}`
-                              }
+                              href={formatWebsiteUrl(String(url))}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-[10px] px-2 py-0.5 rounded-md bg-[#f7f4ed] dark:bg-zinc-700 text-[#064239] dark:text-zinc-200 font-bold hover:bg-[#edebe0] transition-all flex items-center gap-1"

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { useDatabaseMapData } from '../src/lib/database-map-style.ts';
+import { applyDatabaseMapData } from '../src/lib/database-map-style.ts';
 
 test('Street names use the database while all basemap road geometry is preserved', () => {
   const original = JSON.parse(fs.readFileSync(new URL('../public/damascus-clean-style.json', import.meta.url), 'utf8'));
   const snapshot = JSON.stringify(original);
-  const style = useDatabaseMapData(original, '/api');
+  const style = applyDatabaseMapData(original, '/api');
   assert.equal(style.sources['database-streets'].data, '/api/streets/geojson/');
   const roadLayers = original.layers.filter(layer => layer['source-layer'] === 'transportation');
   assert.ok(roadLayers.length > 0);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect,useRef } from "react";
 import {
   Navigation,
   X,
@@ -9,14 +9,16 @@ import {
   Footprints,
   Clock,
   Coins,
-  ArrowRight,
   Loader2,
-  MapPin,
   Route,
 } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api-config";
 
-import { fetchRoutingResult, type RouteResult } from "@/lib/routing-api";
+import {
+  fetchRoutingResult,
+  type RouteResult,
+  type RoutingMode,
+} from "@/lib/routing-api";
 import type { LocationStatus, UserLocation } from "./useUserLocation";
 
 interface RoutingPanelProps {
@@ -29,10 +31,15 @@ interface RoutingPanelProps {
     title: string;
   } | null;
   onClose: () => void;
-  onApplyRouteGeoJSON: (geojson: any, result?: RouteResult) => void;
+  onApplyRouteGeoJSON: (geojson: RouteResult["route_geojson"], result?: RouteResult) => void;
   onClearRoute: () => void;
 }
 
+const ORIGIN_LABELS: Partial<Record<LocationStatus, string>> = {
+  stale: "آخر موقع معروف (غير حديث)",
+  denied: "إذن الموقع مرفوض",
+  unavailable: "الموقع غير متاح",
+};
 export default function RoutingPanel({
   destination,
   locationStatus,
@@ -42,14 +49,26 @@ export default function RoutingPanel({
   onApplyRouteGeoJSON,
   onClearRoute,
 }: RoutingPanelProps) {
-  const [mode, setMode] = useState<"transit" | "car" | "walk">("car");
+ const [mode, setMode] = useState<RoutingMode>("car");
   const [loading, setLoading] = useState(false);
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const [transitPrimary, setTransitPrimary] = useState<RouteResult | null>(
     null,
   );
   const [error, setError] = useState("");
+const callbacksRef = useRef({
+  getCurrentLocation,
+  onApplyRouteGeoJSON,
+  onClearRoute,
+});
 
+useEffect(() => {
+  callbacksRef.current = {
+    getCurrentLocation,
+    onApplyRouteGeoJSON,
+    onClearRoute,
+  };
+});
   useEffect(() => {
     if (!destination) return;
 
@@ -59,10 +78,10 @@ export default function RoutingPanel({
     const fetchRoute = async () => {
       setRouteResult(null);
       setError("");
-      onClearRoute();
+      callbacksRef.current.onClearRoute();
       setLoading(true);
       try {
-        const current = await getCurrentLocation();
+        const current = await callbacksRef.current.getCurrentLocation();
         if (!isMounted) return;
         const origin = {
           lat: current.lat,
@@ -83,7 +102,7 @@ export default function RoutingPanel({
               ? data
               : null,
           );
-          onApplyRouteGeoJSON(data.route_geojson, data);
+          callbacksRef.current.onApplyRouteGeoJSON(data.route_geojson, data);
         }
       } catch (err) {
         if (isMounted && (err as Error).name !== "AbortError")
@@ -109,14 +128,13 @@ export default function RoutingPanel({
   };
   const transitUsesBus =
     mode === "transit" && routeResult?.recommended_mode === "transit";
-  const originLabel =
-    locationStatus === "stale"
-      ? "آخر موقع معروف (غير حديث)"
-      : locationStatus === "denied"
-        ? "إذن الموقع مرفوض"
-        : locationStatus === "unavailable"
-          ? "الموقع غير متاح"
-          : "موقعي الحالي";
+  const originLabel = ORIGIN_LABELS[locationStatus] ?? "موقعي الحالي";
+  const busLineSummary = routeResult?.transfers_count
+    ? routeResult.route_legs
+        ?.filter((leg) => leg.mode === "bus")
+        .map((leg) => leg.line_name)
+        .join(" ← ")
+    : routeResult?.line_name;
   const showWalkingAlternative = () => {
     const primary = transitPrimary;
     const alternative = primary?.alternatives?.[0];
@@ -360,12 +378,7 @@ export default function RoutingPanel({
                       {routeResult.transfers_count
                         ? "الخطوط والتبديلات:"
                         : "الخط المعتمد:"}{" "}
-                      {routeResult.transfers_count
-                        ? routeResult.route_legs
-                            ?.filter((leg) => leg.mode === "bus")
-                            .map((leg) => leg.line_name)
-                            .join(" ← ")
-                        : routeResult.line_name}
+                      {busLineSummary}
                     </span>
                     <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                       التعرفة الرسمية المحددة: {routeResult.cost_syp} ليرة سورية

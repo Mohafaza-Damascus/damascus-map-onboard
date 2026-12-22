@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState,useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { 
   Layers, 
@@ -18,7 +18,6 @@ import {
   EyeOff,
   X,
   Moon,
-  Church
 } from 'lucide-react';
 
 export interface SubcategoryInfo {
@@ -41,7 +40,7 @@ export interface CategoryInfo {
   places_count: number;
   subcategories?: SubcategoryInfo[];
 }
-
+const emptySubscribe = () => () => {};
 interface LayersPanelProps {
   categories: CategoryInfo[];
   selectedCategories: string[];
@@ -58,6 +57,31 @@ interface LayersPanelProps {
   onToggleTransitLines: () => void;
 }
 
+function getCategoryIcon(slug: string) {
+  switch (slug) {
+    case 'healthcare':
+      return <Hospital className="w-4 h-4 text-[#e63946]" />;
+    case 'education':
+      return <GraduationCap className="w-4 h-4 text-[#1d3557]" />;
+    case 'government':
+      return <Landmark className="w-4 h-4 text-[#064239] dark:text-emerald-400" />;
+    case 'religious':
+      return <Moon className="w-4 h-4 text-[#0d9488]" />;
+    case 'tourism':
+      return <Sparkles className="w-4 h-4 text-[#c8a76a]" />;
+    case 'public-services':
+      return <Wrench className="w-4 h-4 text-[#457b9d]" />;
+    case 'security':
+      return <Shield className="w-4 h-4 text-[#04352e] dark:text-emerald-400" />;
+    case 'economy':
+      return <Coins className="w-4 h-4 text-[#2d6a4f]" />;
+    case 'transportation':
+      return <Bus className="w-4 h-4 text-[#3a6962]" />;
+    default:
+      return <Layers className="w-4 h-4 text-[#064239] dark:text-emerald-400" />;
+  }
+}
+
 export default function LayersPanel({
   categories,
   selectedCategories,
@@ -65,8 +89,6 @@ export default function LayersPanel({
   onToggleAll,
   showAdminAreas,
   onToggleAdminAreas,
-  adminLevelFilter = 'all',
-  onChangeAdminLevel,
   selectedMunicipalityName,
   selectedNeighborhoodName,
   onResetAdminHierarchy,
@@ -75,36 +97,22 @@ export default function LayersPanel({
 }: LayersPanelProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  // const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // useEffect(() => {
+  //   setMounted(true);
+  // }, []);
+  const mounted = useSyncExternalStore(
+  emptySubscribe,
+  () => true,
+  () => false,
+);
+  const statusSubtitle =
+    selectedCategories.length === 0
+      ? 'الخريطة نقية • اختر أي قطاع لعرضه'
+      : `معروض: ${categories.find((c) => c.slug === selectedCategories[0])?.name_ar || 'قطاع محدد'}`;
 
-  const getCategoryIcon = (slug: string) => {
-    switch (slug) {
-      case 'healthcare':
-        return <Hospital className="w-4 h-4 text-[#e63946]" />;
-      case 'education':
-        return <GraduationCap className="w-4 h-4 text-[#1d3557]" />;
-      case 'government':
-        return <Landmark className="w-4 h-4 text-[#064239] dark:text-emerald-400" />;
-      case 'religious':
-        return <Moon className="w-4 h-4 text-[#0d9488]" />;
-      case 'tourism':
-        return <Sparkles className="w-4 h-4 text-[#c8a76a]" />;
-      case 'public-services':
-        return <Wrench className="w-4 h-4 text-[#457b9d]" />;
-      case 'security':
-        return <Shield className="w-4 h-4 text-[#04352e] dark:text-emerald-400" />;
-      case 'economy':
-        return <Coins className="w-4 h-4 text-[#2d6a4f]" />;
-      case 'transportation':
-        return <Bus className="w-4 h-4 text-[#3a6962]" />;
-      default:
-        return <Layers className="w-4 h-4 text-[#064239] dark:text-emerald-400" />;
-    }
-  }; 
+
 
   const renderSections = () => (
     <>
@@ -270,7 +278,7 @@ export default function LayersPanel({
       </button>
 
       {/* النافذة السفلية للهواتف المحمولة (Mobile Bottom Sheet) - Portaled to document.body */}
-      {isMobileOpen && mounted && typeof document !== 'undefined' && createPortal(
+        {isMobileOpen && mounted && createPortal(
         <>
           <div 
             className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 sm:hidden animate-in fade-in duration-200"
@@ -295,9 +303,7 @@ export default function LayersPanel({
                     طبقات الخريطة الذكية
                   </h3>
                   <p className="text-[11px] text-zinc-500 font-medium">
-                    {selectedCategories.length === 0
-                      ? 'الخريطة نقية • اختر أي قطاع لعرضه'
-                      : `معروض: ${categories.find((c) => c.slug === selectedCategories[0])?.name_ar || 'قطاع محدد'}`}
+                    {statusSubtitle}
                   </p>
                 </div>
               </div>
@@ -339,9 +345,7 @@ export default function LayersPanel({
                 طبقات الخريطة الذكية
               </h3>
               <p className="text-[11px] text-zinc-500 font-medium">
-                {selectedCategories.length === 0
-                  ? 'الخريطة نقية • اختر أي قطاع لعرضه'
-                  : `معروض: ${categories.find((c) => c.slug === selectedCategories[0])?.name_ar || 'قطاع محدد'}`}
+                {statusSubtitle}
               </p>
             </div>
           </div>

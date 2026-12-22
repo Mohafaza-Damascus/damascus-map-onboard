@@ -33,14 +33,26 @@ export function labelAreaMask(areas: GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.M
   return ["all", rectangle(west - 0.001, east + 0.001), [...bands, fullMask]];
 }
 
+type BoundsFeatureInput = {
+  geometry?: { coordinates?: unknown } | GeoJSON.Geometry | null;
+} | null | undefined;
+
+interface AdminFeatureLike {
+  properties?: {
+    level?: number | string | null;
+    parent_id?: number | string | null;
+    id?: number | string | null;
+  } | null;
+}
+
 /**
- * حساب الحدود الجغرافية الدقيقة لأي مضلع أو مضلع متعدد (Bounding Box)
+- حساب الحدود الجغرافية الدقيقة لأي مضلع أو مضلع متعدد (Bounding Box)
  */
-export function getFeatureBounds(feature: any): LngLatBoundsLike | null {
-  if (!feature || !feature.geometry) return null;
+export function getFeatureBounds(feature: BoundsFeatureInput): LngLatBoundsLike | null {
+  if (!feature?.geometry || !('coordinates' in feature.geometry)) return null;
   let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
 
-  function scan(coords: any) {
+  function scan(coords: unknown) {
     if (!Array.isArray(coords)) return;
     if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
       const [lng, lat] = coords;
@@ -61,9 +73,12 @@ export function getFeatureBounds(feature: any): LngLatBoundsLike | null {
 }
 
 /**
- * استخراج الأحياء التابعة لبلدية معينة من الـ GeoJSON
+- استخراج الأحياء التابعة لبلدية معينة من الـ GeoJSON
  */
-export function getChildNeighborhoods(features: any[], municipalityId: number): any[] {
+export function getChildNeighborhoods<T extends AdminFeatureLike>(
+  features: T[],
+  municipalityId: number,
+): T[] {
   if (!Array.isArray(features)) return [];
   return features.filter(
     (f) => Number(f.properties?.level) === 10 && Number(f.properties?.parent_id) === Number(municipalityId)
@@ -71,9 +86,12 @@ export function getChildNeighborhoods(features: any[], municipalityId: number): 
 }
 
 /**
- * استخراج بيانات البلدية بواسطة معرفها ID
+- استخراج بيانات البلدية بواسطة معرفها ID
  */
-export function getMunicipalityById(features: any[], municipalityId: number): any | null {
+export function getMunicipalityById<T extends AdminFeatureLike>(
+  features: T[],
+  municipalityId: number,
+): T | null {
   if (!Array.isArray(features)) return null;
   return (
     features.find(

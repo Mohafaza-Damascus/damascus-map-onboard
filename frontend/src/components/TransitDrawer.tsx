@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { 
   Bus, 
   X, 
@@ -13,7 +13,7 @@ import {
   Navigation,
   ChevronLeft,
   EyeOff,
-  Compass
+
 } from 'lucide-react';
 
 export interface TransitStop {
@@ -65,6 +65,28 @@ interface TransitDrawerProps {
   onSelectStop: (stop: TransitStop) => void;
 }
 
+interface CorridorPillProps {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}
+
+function CorridorPill({ label, active, onClick }: CorridorPillProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+        active
+          ? 'bg-[#064239] text-white shadow-xs'
+          : 'bg-black/5 dark:bg-white/5 text-zinc-600 dark:text-zinc-300 hover:bg-black/10'
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
 export default function TransitDrawer({
   isOpen,
   onClose,
@@ -87,23 +109,25 @@ export default function TransitDrawer({
     return Array.from(map.entries()).map(([slug, label]) => ({ slug, label }));
   }, [lines]);
 
-  // فلترة الخطوط حسب البحث والمحور
-  const filteredLines = useMemo(() => {
-    return lines.filter((line) => {
-      const matchSearch =
-        searchQuery.trim() === '' ||
-        line.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        line.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        line.start_terminal.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        line.destination_terminal.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        line.stops.some((s) => s.name.toLowerCase().includes(searchQuery.toLowerCase()));
+ // فلترة الخطوط حسب البحث والمحور
+const filteredLines = useMemo(() => {
+  const q = searchQuery.trim().toLowerCase();
 
-      const matchCorridor =
-        selectedCorridor === 'all' || line.corridor_slug === selectedCorridor;
+  return lines.filter((line) => {
+    const matchSearch =
+      !q ||
+      line.name.toLowerCase().includes(q) ||
+      line.code.toLowerCase().includes(q) ||
+      line.start_terminal.name.toLowerCase().includes(q) ||
+      line.destination_terminal.name.toLowerCase().includes(q) ||
+      line.stops.some((s) => s.name.toLowerCase().includes(q));
 
-      return matchSearch && matchCorridor;
-    });
-  }, [lines, searchQuery, selectedCorridor]);
+    const matchCorridor =
+      selectedCorridor === 'all' || line.corridor_slug === selectedCorridor;
+
+    return matchSearch && matchCorridor;
+  });
+}, [lines, searchQuery, selectedCorridor]);
 
   // العثور على الخط العكسي (الاتجاه المقابل) لنفس المسار إن وجد
   const counterpartLine = useMemo(() => {
@@ -350,34 +374,22 @@ export default function TransitDrawer({
 
             {/* أزرار تصفية المحاور الجغرافية (Corridors Pills) */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-              <button
-                type="button"
+            <CorridorPill
+                label={`كافة المحاور (${lines.length})`}
+                active={selectedCorridor === 'all'}
                 onClick={() => setSelectedCorridor('all')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  selectedCorridor === 'all'
-                    ? 'bg-[#064239] text-white shadow-xs'
-                    : 'bg-black/5 dark:bg-white/5 text-zinc-600 dark:text-zinc-300 hover:bg-black/10'
-                }`}
-              >
-                كافة المحاور ({lines.length})
-              </button>
+              />
               {corridors.map((c) => (
-                <button
+                <CorridorPill
                   key={c.slug}
-                  type="button"
+                  label={c.label}
+                  active={selectedCorridor === c.slug}
                   onClick={() => setSelectedCorridor(c.slug)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                    selectedCorridor === c.slug
-                      ? 'bg-[#064239] text-white shadow-xs'
-                      : 'bg-black/5 dark:bg-white/5 text-zinc-600 dark:text-zinc-300 hover:bg-black/10'
-                  }`}
-                >
-                  {c.label}
-                </button>
+                />
               ))}
             </div>
 
-            {/* قائمة بطاقات الخطوط */}
+          
             <div className="space-y-2 pt-1">
               {filteredLines.length === 0 ? (
                 <div className="text-center py-8 text-zinc-400 text-xs">

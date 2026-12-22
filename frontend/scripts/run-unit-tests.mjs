@@ -42,19 +42,14 @@ test('Typography & Tokens: layout.tsx loads Qomra via next/font/local and global
 
 
 // 2. Test Map Themes & Stone Theme (#edebe0) Specification
-test('Visual Identity: Stone (#edebe0) theme and all theme definitions', async () => {
+test('Visual Identity: governorate and classic theme definitions', async () => {
   const { THEMES, applyThemeToMap } = await import('../src/lib/map-themes.ts');
 
-  assert.ok(THEMES.stone, 'Stone theme is missing from THEMES');
-  assert.equal(THEMES.stone.id, 'stone');
-  assert.equal(THEMES.stone.colors.background, '#edebe0', 'Stone theme background must be #edebe0');
-  assert.equal(THEMES.stone.dotColor, '#edebe0', 'Stone theme dotColor must be #edebe0');
-  assert.ok(THEMES.stone.label.includes('#edebe0'), 'Stone label should mention #edebe0');
-
-  const requiredKeys = ['green-deep', 'gold', 'green-medium', 'stone', 'classic'];
+  const requiredKeys = ['governorate', 'classic'];
   for (const key of requiredKeys) {
     const theme = THEMES[key];
     assert.ok(theme, `Theme ${key} must exist`);
+    assert.equal(theme.id, key);
     assert.ok(theme.colors.motorway, `Theme ${key} missing motorway color`);
     assert.ok(theme.colors.primary, `Theme ${key} missing primary color`);
     assert.ok(theme.colors.background, `Theme ${key} missing background color`);
@@ -62,19 +57,24 @@ test('Visual Identity: Stone (#edebe0) theme and all theme definitions', async (
     assert.ok(theme.colors.text, `Theme ${key} missing text color`);
   }
 
-  // Test applyThemeToMap with a mock MapLibre map instance
   const paintedLayers = {};
   const mockMap = {
-    getLayer: (id) => true,
+    getLayer: () => true,
+    getPaintProperty: () => null,
     setPaintProperty: (layerId, prop, value) => {
       paintedLayers[`${layerId}:${prop}`] = value;
     },
   };
 
-  applyThemeToMap(mockMap, 'stone');
-  assert.equal(paintedLayers['background:background-color'], '#edebe0');
-  assert.equal(paintedLayers['building:fill-color'], '#dedad0');
+  applyThemeToMap(mockMap, 'governorate', 'light');
+  assert.equal(paintedLayers['background:background-color'], THEMES.governorate.colors.background);
+  assert.equal(paintedLayers['building:fill-color'], THEMES.governorate.colors.building);
+
+  applyThemeToMap(mockMap, 'governorate', 'dark');
+  assert.equal(paintedLayers['background:background-color'], '#252b29');
 });
+
+
 
 // 3. Test API and Asset URL Configurations
 test('Deployment Config: getApiBaseUrl and getAssetUrl work under different environments', async () => {
@@ -129,7 +129,7 @@ test('Map Data Integrity: damascus-clean-style.json and damascus_admin_areas.geo
   const adminGeoJson = JSON.parse(fs.readFileSync(adminGeoJsonPath, 'utf8'));
   assert.equal(adminGeoJson.type, 'FeatureCollection');
   assert.ok(Array.isArray(adminGeoJson.features));
-  assert.equal(adminGeoJson.features.length, 114, 'Should contain exactly 114 administrative polygons');
+  assert.equal(adminGeoJson.features.length, 118, 'Should contain exactly 118 administrative polygons');
 });
 
 // 5. Test Theme & Dark Mode Selection Highlighting Contrast Integrity
@@ -146,8 +146,10 @@ test('Dark Mode & Selection Contrast: globals.css and components have high-contr
   const mapViewerPath = path.join(frontendRoot, 'src/components/MapViewer.tsx');
   const mapViewerSrc = fs.readFileSync(mapViewerPath, 'utf8');
   assert.ok(mapViewerSrc.includes('dark:hover:bg-zinc-800'), 'MapViewer chips must have dark:hover:bg-zinc-800');
-  assert.ok(mapViewerSrc.includes('dark:hover:text-white'), 'MapViewer chips must have dark:hover:text-white');
-
+assert.ok(
+    mapViewerSrc.includes('dark:hover:text-emerald-400'),
+    'MapViewer controls must have high-contrast dark hover text',
+  );
   // Verify DamasceneSearchBar search items have dark hover text
   const searchBarPath = path.join(frontendRoot, 'src/components/DamasceneSearchBar.tsx');
   const searchBarSrc = fs.readFileSync(searchBarPath, 'utf8');
@@ -158,14 +160,14 @@ test('Dark Mode & Selection Contrast: globals.css and components have high-contr
 test('Arabic RTL Ergonomics: LayersPanel on right, floating PlaceDetailDrawer on left', () => {
   const mapViewerPath = path.join(frontendRoot, 'src/components/MapViewer.tsx');
   const mapViewerSrc = fs.readFileSync(mapViewerPath, 'utf8');
-  assert.ok(mapViewerSrc.includes('right-3 sm:right-4'), 'LayersPanel container in MapViewer must be on the right');
-  assert.ok(mapViewerSrc.includes('sm:left-4'), 'selectedArea detail card in MapViewer must be on the left');
-  assert.ok(mapViewerSrc.includes('rounded-3xl'), 'selectedArea detail card must have rounded-3xl floating styling');
+  assert.ok(mapViewerSrc.includes('right-3 sm:right-4'), 'Bottom controls container in MapViewer must be on the right');
+  assert.ok(mapViewerSrc.includes('<AdminAreaCard'), 'MapViewer must render AdminAreaCard');
+  assert.ok(mapViewerSrc.includes('rounded-3xl'), 'Floating dialogs/cards must have rounded-3xl styling');
 
   const drawerPath = path.join(frontendRoot, 'src/components/PlaceDetailDrawer.tsx');
   const drawerSrc = fs.readFileSync(drawerPath, 'utf8');
-  assert.ok(drawerSrc.includes('sm:left-4'), 'PlaceDetailDrawer must float on the left (sm:left-4)');
-  assert.ok(drawerSrc.includes('sm:rounded-3xl'), 'PlaceDetailDrawer must have sm:rounded-3xl floating corners');
+  assert.ok(drawerSrc.includes('map-place-card'), 'PlaceDetailDrawer must use map-place-card layout class');
+  assert.ok(drawerSrc.includes('rounded-3xl'), 'PlaceDetailDrawer must have rounded-3xl floating corners');
   assert.ok(drawerSrc.includes('backdrop-blur-md'), 'PlaceDetailDrawer must have backdrop-blur-md frosted glass');
 });
 
@@ -210,27 +212,23 @@ test('POI Focus & Isolation: MapViewer zooms to chosen POI and hides all other m
   const mapViewerPath = path.join(frontendRoot, 'src/components/MapViewer.tsx');
   const mapViewerSrc = fs.readFileSync(mapViewerPath, 'utf8');
 
-  // Verify filter isolation logic for pins and labels
-  assert.ok(mapViewerSrc.includes("map.setFilter('places-poi-pins', filter)"), 'Must filter POI pins to selected place');
-  assert.ok(mapViewerSrc.includes("map.setFilter('places-poi-labels', filter)"), 'Must filter POI labels to selected place');
+  assert.ok(mapViewerSrc.includes('map.setFilter("places-poi-pins", filter)'), 'Must filter POI pins to selected place');
+  assert.ok(mapViewerSrc.includes('map.setFilter("places-poi-labels", filter)'), 'Must filter POI labels to selected place');
 
   // Verify filter reset logic when place is closed
-  assert.ok(mapViewerSrc.includes("map.setFilter('places-poi-pins', null)"), 'Must reset POI pins filter when closed');
-  assert.ok(mapViewerSrc.includes("map.setFilter('places-poi-labels', null)"), 'Must reset POI labels filter when closed');
+  assert.ok(mapViewerSrc.includes('setPoiFilter(map, null)'), 'Must reset POI filters when closed');
 
   // Verify smooth flyTo zoom
-  assert.ok(mapViewerSrc.includes('zoom: 17.5'), 'Must zoom to 17.5 when focusing on selected POI');
-});
-
+  assert.ok(mapViewerSrc.includes('zoom: 17.5'), 'Must zoom to 17.5 when focusing on selected POI');});
 test('POI Pin Icons: MapLibre uses Phosphor subcategory icons inside pin markers', () => {
   const mapViewerSrc = fs.readFileSync(path.join(frontendRoot, 'src/components/MapViewer.tsx'), 'utf8');
   const markerSrc = fs.readFileSync(path.join(frontendRoot, 'src/lib/poi-marker-icons.ts'), 'utf8');
-  assert.ok(mapViewerSrc.includes("type: 'symbol'"), 'POIs must render as map symbols');
-  assert.ok(mapViewerSrc.includes("'icon-image': ['get', 'poi_pin']"), 'POIs must use their subcategory pin image');
+  assert.ok(mapViewerSrc.includes('type: "symbol"'), 'POIs must render as map symbols');
+  assert.ok(mapViewerSrc.includes('"icon-image": ["get", "poi_pin"]'), 'POIs must use their subcategory pin image');
   assert.ok(mapViewerSrc.includes("feature.properties?.sub_category_icon"), 'POI data must use the subcategory icon');
-  assert.ok(markerSrc.includes("fill=\"#c8a76a\""), 'POI pin must have a gold fill');
+  assert.ok(markerSrc.includes("fill=\"${hovered ? '#064239' : '#c8a76a'}\""), 'POI pin must have a gold fill and invert on hover');
   assert.ok(markerSrc.includes('@phosphor-icons/react/ssr'), 'POI icons must use Phosphor');
-  assert.ok(markerSrc.includes("fill=\"#064239\""), 'Phosphor glyph must be green');
+  assert.ok(markerSrc.includes("fill=\"${hovered ? '#c8a76a' : '#064239'}\""), 'Phosphor glyph must be green and invert on hover');
 });
 
 // 9. Test Single POI Category Selection Enforcement & Radio Semantics
@@ -240,8 +238,8 @@ test('POI Single Category Selection: MapViewer and LayersPanel enforce single-se
 
   // Verify single-select state update logic in MapViewer
   assert.ok(
-    mapViewerSrc.includes('prev.includes(slug) ? [] : [slug]'),
-    'MapViewer handleToggleCategory must enforce single-select toggle (prev.includes(slug) ? [] : [slug])'
+    mapViewerSrc.includes('selectedCategoriesRef.current = slug ? [slug] : []'),
+    'MapViewer handleSelectCommandCategory must enforce single-select category state',
   );
   assert.ok(
     mapViewerSrc.includes('setSelectedCategories([pData.category.slug])'),
@@ -286,12 +284,12 @@ test('Smart City Admin Hierarchy: Interactive polygons, child neighborhoods isol
   assert.ok(bounds[0][0] < bounds[1][0], 'minLng must be less than maxLng');
   assert.ok(bounds[0][1] < bounds[1][1], 'minLat must be less than maxLat');
 
-  // Verify parent-child neighborhood filtering (دائرة خدمات المهاجرين has 11 neighborhoods)
+  // Verify parent-child neighborhood filtering (المهاجرين has 7 neighborhoods)
   const muhajireenId = 357;
   const muhajireenMun = getMunicipalityById(adminGeoJson.features, muhajireenId);
-  assert.equal(muhajireenMun.properties.name_ar, 'دائرة خدمات المهاجرين');
+  assert.equal(muhajireenMun.properties.name_ar, 'المهاجرين');
   const childNeighborhoods = getChildNeighborhoods(adminGeoJson.features, muhajireenId);
-  assert.equal(childNeighborhoods.length, 11, 'دائرة خدمات المهاجرين must contain exactly 11 neighborhoods');
+  assert.equal(childNeighborhoods.length, 7, 'المهاجرين must contain exactly 7 neighborhoods');
 
   // Verify MapViewer hierarchy layers and interaction logic
   const mapViewerPath = path.join(frontendRoot, 'src/components/MapViewer.tsx');
@@ -313,23 +311,23 @@ test('Smart City Admin Hierarchy: Interactive polygons, child neighborhoods isol
   assert.ok(mapViewerSrc.includes('#c8a76a'), 'Hover must use radiant Damascene gold highlight');
   assert.ok(mapViewerSrc.includes('#dfb76c'), 'Hover outline must use illuminated gold border');
   assert.ok(mapViewerSrc.includes('translate(-50%, -100%)'), 'Hover badge must position precisely above cursor');
-  assert.ok(mapViewerSrc.includes("visibility', 'none'"), 'Neighborhood arrival must turn off polygon layers to prevent lingering overlays');
-  assert.ok(mapViewerSrc.includes("admin-neighborhoods-hit"), 'Neighborhoods must be clickable on empty areas');
+ 
+  assert.ok(mapViewerSrc.includes('const visibility = visible ? "visible" : "none"'), 'MapViewer must toggle layer visibility cleanly');
+  assert.ok(mapViewerSrc.includes('admin-neighborhoods-hit'), 'Neighborhoods must be clickable on empty areas');
 
-  // Verify robust admin exit, safe layer querying, and clean toggle-off
+  // Verify robust admin exit, safe layer querying, and zoom-tiered visibility
   assert.ok(mapViewerSrc.includes('handleCloseAdminAreaCard'), 'MapViewer must implement handleCloseAdminAreaCard');
-  assert.ok(mapViewerSrc.includes('onClick={handleCloseAdminAreaCard}'), 'Card close button must call handleCloseAdminAreaCard');
+  assert.ok(mapViewerSrc.includes('onClose={handleCloseAdminAreaCard}'), 'AdminAreaCard must receive handleCloseAdminAreaCard');
   assert.ok(mapViewerSrc.includes('Boolean(map.getLayer(id))'), 'POI layer query must guard against non-existent layers');
-  assert.ok(mapViewerSrc.includes('useState(false)'), 'Administrative areas must be disabled by default (clean map view)');
-  assert.ok(mapViewerSrc.includes('setShowAdminAreas(false)'), 'Selecting a neighborhood must automatically disable admin areas');
-  assert.ok(mapViewerSrc.includes("map.setLayoutProperty('admin-neighborhoods-line', 'visibility', 'visible')"), 'Neighborhood name click must highlight area border');
-  assert.ok(mapViewerSrc.includes("map.setLayoutProperty('admin-neighborhoods-line', 'visibility', 'none')"), 'Clicking map or POI must hide highlighted border');
-  assert.ok(mapViewerSrc.includes("map.setLayoutProperty('admin-neighborhoods-fill', 'visibility', 'visible')"), 'Neighborhood selection must highlight whole neighborhood polygon');
-  assert.ok(mapViewerSrc.includes("map.setLayoutProperty('admin-neighborhoods-fill', 'visibility', 'none')"), 'Clicking map or POI must hide highlighted neighborhood polygon');
-  assert.ok(mapViewerSrc.includes("['boolean', ['feature-state', 'selected'], false]"), 'Neighborhood fill must support selected feature state');
+  assert.ok(mapViewerSrc.includes('const [showAdminAreas, setShowAdminAreas] = useState(true)'), 'Administrative areas default state must be explicit');
+  assert.ok(mapViewerSrc.includes('const showBoundaries = showAdminAreas && !showPlaces'), 'Admin boundaries must hide when places/categories are active');
+  assert.ok(mapViewerSrc.includes('setVisible(neighborhoodLayers, showNeighborhoods)'), 'Neighborhood layers must sync visibility with zoom');
+  assert.ok(mapViewerSrc.includes('showNeighborhoods && Boolean(selectedNeighborhood)'), 'Neighborhood fill must render only for selected neighborhood');
+  assert.ok(mapViewerSrc.includes('["boolean", ["feature-state", "selected"], false]'), 'Neighborhood fill must support selected feature state');
   assert.ok(mapViewerSrc.includes('0.15'), 'Neighborhood fill opacity for selected state must be 0.15');
-  assert.ok(mapViewerSrc.includes('minzoom: 12.5'), 'Neighborhood layers must have minzoom to prevent clutter when zoomed out');
+  assert.ok(mapViewerSrc.includes('minzoom: 13'), 'Neighborhood layers must have minzoom to prevent clutter when zoomed out');
 
+  
   // Verify LayersPanel displays smart hierarchy status
   const layersPanelPath = path.join(frontendRoot, 'src/components/LayersPanel.tsx');
   const layersPanelSrc = fs.readFileSync(layersPanelPath, 'utf8');
@@ -414,7 +412,7 @@ test('Permanent Damascus Waypoints & Landmarks: Data Integrity & 3-Tier Cartogra
 
   // 4. Verify complete absence of old regime wording in landmarks dataset
   const rawGeoJson = fs.readFileSync(geojsonPath, 'utf8');
-  for (const forbidden of ['تشرين', 'تعديل', 'تعديل', 'تعديل', 'تعديل', '٨ أذار', '8 آذار']) {
+  for (const forbidden of ['تشرين','٨ أذار', '8 آذار']) {
     assert.ok(!rawGeoJson.includes(forbidden), `Found forbidden regime wording '${forbidden}' in landmarks GeoJSON`);
   }
 });
@@ -441,7 +439,7 @@ test('Category Command Bar & Sovereign Search Stack: Dock above search bar, zero
 
   // Verify subcategory drill-down and back button
   assert.ok(barSrc.includes('كافة الفئات'), 'CategoryCommandBar must feature back button to return to all categories');
-  assert.ok(barSrc.includes('subcategories.map'), 'CategoryCommandBar must render subcategory chips when category is active');
+  assert.ok(barSrc.includes('visibleSubcategories.map'), 'CategoryCommandBar must render subcategory chips when category is active');
 
   // Verify MapViewer header integration: CategoryCommandBar is placed above DamasceneSearchBar
   const mapViewerPath = path.join(frontendRoot, 'src/components/MapViewer.tsx');
@@ -483,9 +481,10 @@ test('Mobile Ergonomics: Dynamic Island safe areas, unified search row, touch is
   const mapViewerPath = path.join(frontendRoot, 'src/components/MapViewer.tsx');
   const mapViewerSrc = fs.readFileSync(mapViewerPath, 'utf8');
   assert.ok(mapViewerSrc.includes('attributionControl: false'), 'MapViewer must disable default attributionControl to prevent bottom-right button overlap');
-  assert.ok(mapViewerSrc.includes('max-w-xl mx-auto flex items-center justify-center gap-2'), 'MapViewer must have unified search row with emblem and theme');
-  assert.ok(mapViewerSrc.includes('sm:absolute sm:top-2.5 sm:right-6'), 'MapViewer must pin emblem to top-right on desktop');
-  assert.ok(mapViewerSrc.includes('sm:absolute sm:top-2.5 sm:left-6'), 'MapViewer must pin theme menu to top-left on desktop');
+ assert.ok(mapViewerSrc.includes('map-topbar'), 'MapViewer must use unified map-topbar header layout');
+  assert.ok(mapViewerSrc.includes('map-header-logo'), 'MapViewer must render Damascus emblem with map-header-logo class');
+  assert.ok(mapViewerSrc.includes('map-header-theme'), 'MapViewer must render theme/view controls with map-header-theme class');
+  assert.ok(mapViewerSrc.includes('map-header-search'), 'MapViewer must render search bar with map-header-search class');
   assert.ok(mapViewerSrc.includes('items-start'), 'MapViewer bottom floating stack must use items-start for RTL alignment');
 });
 

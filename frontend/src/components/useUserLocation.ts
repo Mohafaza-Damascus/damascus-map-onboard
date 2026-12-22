@@ -21,7 +21,7 @@ const OPTIONS: PositionOptions = {
   maximumAge: 5000,
   timeout: 30000,
 };
-const MAX_ACCURACY = 150;
+
 type WaitingLocation = {
   resolve: (value: UserLocation) => void;
   reject: (error: Error) => void;
@@ -40,7 +40,21 @@ export function useUserLocation(map: MapLibreMap | null) {
   const marker = useRef<Marker | null>(null);
   const following = useRef(false);
   const waiting = useRef(new Set<WaitingLocation>());
+const stopWatch = useCallback(() => {
+    generation.current++;
+    if (watchId.current !== null) {
+      navigator.geolocation.clearWatch(watchId.current);
+      watchId.current = null;
+    }
+  }, []);
 
+  const rejectWaiting = useCallback((reason: string) => {
+    for (const request of waiting.current) {
+      window.clearTimeout(request.timer);
+      request.reject(new Error(reason));
+    }
+    waiting.current.clear();
+  }, []);
   const updateMarker = useCallback(
     (value: UserLocation, stale = false) => {
       if (!map) return;
@@ -87,13 +101,10 @@ export function useUserLocation(map: MapLibreMap | null) {
     [map, updateMarker],
   );
 
-  const handleError = useCallback(
+const handleError = useCallback(
     (error: GeolocationPositionError) => {
       if (error.code === 3 && latest.current) return;
-      generation.current++;
-      if (watchId.current !== null)
-        navigator.geolocation.clearWatch(watchId.current);
-      watchId.current = null;
+      stopWatch();
       setTrackingEnabled(false);
       const lastPosition = latest.current;
       latest.current = null;
@@ -110,21 +121,15 @@ export function useUserLocation(map: MapLibreMap | null) {
         setStatus("unavailable");
       }
       if (lastPosition) updateMarker(lastPosition, true);
-      for (const request of waiting.current) {
-        window.clearTimeout(request.timer);
-        request.reject(new Error(detail));
-      }
-      waiting.current.clear();
+      rejectWaiting(detail);
     },
-    [updateMarker],
+    [rejectWaiting, stopWatch, updateMarker],
   );
 
   const startWatch = useCallback(
     (restart = false) => {
-      if (restart && watchId.current !== null) {
-        generation.current++;
-        navigator.geolocation.clearWatch(watchId.current);
-        watchId.current = null;
+     if (restart && watchId.current !== null) {
+        stopWatch();
       }
       if (watchId.current !== null || !navigator.geolocation) return;
       const currentGeneration = ++generation.current;
@@ -142,7 +147,7 @@ export function useUserLocation(map: MapLibreMap | null) {
         OPTIONS,
       );
     },
-    [acceptPosition, handleError],
+    [acceptPosition, handleError, stopWatch],
   );
 
   useEffect(() => {
@@ -197,7 +202,7 @@ export function useUserLocation(map: MapLibreMap | null) {
             "تعذر تحديد الموقع. فعّل خدمة الموقع ثم اضغط تحديد موقعي.",
           );
           reject(error);
-        }, 30000);
+         }, OPTIONS.timeout);
         waiting.current.add(request);
       }),
     [message, startWatch, status],
@@ -219,21 +224,14 @@ export function useUserLocation(map: MapLibreMap | null) {
     setCameraFollowing(false);
   }, []);
 
-  useEffect(
+useEffect(
     () => () => {
-      generation.current++;
-      if (watchId.current !== null)
-        navigator.geolocation.clearWatch(watchId.current);
-      watchId.current = null;
-      for (const request of waiting.current) {
-        window.clearTimeout(request.timer);
-        request.reject(new Error("تم إيقاف متابعة الموقع."));
-      }
-      waiting.current.clear();
+      stopWatch();
+      rejectWaiting("تم إيقاف متابعة الموقع.");
       marker.current?.remove();
       marker.current = null;
     },
-    [],
+    [rejectWaiting, stopWatch],
   );
 
   return {
