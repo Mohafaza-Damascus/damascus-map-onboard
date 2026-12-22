@@ -18,10 +18,11 @@ import {
   Loader2,
   Route,
   Home,
-  Moon,
-  Church
+  Moon
+
 } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/api-config';
+import type { Geometry } from 'geojson';
 
 export type SearchItemType = 'place' | 'area' | 'municipality' | 'neighborhood' | 'street' | 'bus';
 
@@ -35,9 +36,9 @@ export interface SearchResultItem {
   category_slug?: string;
   level?: number;
   code?: string;
-  boundary?: any;
+  boundary?: unknown;
   bbox?: [number, number, number, number];
-  geometry?: any;
+  geometry?: Geometry;
   highway_type?: string;
 }
 
@@ -83,10 +84,14 @@ function isArabicConnectingPair(c1: string, c2: string): boolean {
 
 function normalizeForMatch(s: string): string {
   return s
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '') // إزالة محارف bidi الخفية
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')               // إزالة التشكيل والتطويل
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)) // توحيد الأرقام العربية -> 0-9
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\s+/g, ' ')
     .toLowerCase();
 }
 
@@ -179,24 +184,29 @@ export default function DamasceneSearchBar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // بحث فوري متجاوب مع تأخير خفيف (Debounce 220ms)
-  useEffect(() => {
-    if (!query.trim() || query.trim().length < 2) {
+const handleQueryChange = (nextQuery: string) => {
+    setQuery(nextQuery);
+    if (nextQuery.trim().length < 2) {
       setResults([]);
       setGrouped({});
       setCounts({ all: 0 });
       setLoading(false);
       setSelectedIndex(-1);
-      return;
     }
+  };
 
-    setLoading(true);
+  // بحث فوري متجاوب مع تأخير خفيف (Debounce 220ms)
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+
     const controller = new AbortController();
 
     const timer = setTimeout(async () => {
+      setLoading(true);
       try {
         const catQuery = activeCategorySlug ? `&category=${encodeURIComponent(activeCategorySlug)}` : '';
-        const res = await fetch(`${getApiBaseUrl()}/search/?q=${encodeURIComponent(query.trim())}${catQuery}`, {
+        const res = await fetch(`${getApiBaseUrl()}/search/?q=${encodeURIComponent(trimmed)}${catQuery}`, {
           signal: controller.signal
         });
         if (res.ok) {
@@ -207,12 +217,14 @@ export default function DamasceneSearchBar({
           setSelectedIndex(-1);
           setIsOpen(true);
         }
-      } catch (e: any) {
-        if (e.name !== 'AbortError') {
+      } catch (e: unknown) {
+        if (!(e instanceof Error && e.name === 'AbortError')) {
           console.error('Search request failed:', e);
         }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }, 220);
 
@@ -399,8 +411,7 @@ return (
       <input
         ref={inputRef}
         type="text"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        value={query}onChange={(e) => handleQueryChange(e.target.value)}
         onKeyDown={handleKeyDown}
         onFocus={() => {
           if (results.length > 0) setIsOpen(true);
@@ -427,7 +438,9 @@ return (
         dir="rtl"
       >
         {/* تبويبات تصفية النتائج */}
-     {filterTabs.map((tab) => (
+
+        <div className="flex items-center gap-1.5 p-2 sm:p-2.5 border-b border-[#064239]/10 bg-[#f7f4ed]/90 dark:bg-zinc-800/80 overflow-x-auto no-scrollbar shrink-0">
+          {filterTabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
@@ -435,16 +448,16 @@ return (
                 setActiveTab(tab.key);
                 setSelectedIndex(-1);
               }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === tab.key
                   ? 'bg-[#064239] text-white shadow-xs'
-                  : 'bg-white/60 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
+                  : 'bg-white/70 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
               }`}
             >
               {tab.label} ({tab.count})
             </button>
           ))}
-
+        </div>
         {/* عناصر النتائج */}
         <div className="search-results-scroll sm:p-2 space-y-1 overflow-y-auto overscroll-contain flex-1">
           {filteredResults.map((item, idx) => {

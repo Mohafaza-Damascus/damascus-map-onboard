@@ -64,7 +64,7 @@ export interface PlaceDetailData {
     email?: string;
     website?: string;
     social_media?: Record<string, string>;
-    opening_hours?: any;
+    opening_hours?: unknown;
   };
   is_verified: boolean;
   media: Array<{
@@ -153,7 +153,6 @@ export default function PlaceDetailDrawer({
   place,
   onClose,
   onStartRouting,
-  onZoomToPlace,
   onSelectNeighborhood,
 }: PlaceDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
@@ -189,11 +188,7 @@ export default function PlaceDetailDrawer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [lightboxIndex, place, mediaCount]);
 
-  useEffect(() => {
-    setActiveMediaIndex(0);
-    setLightboxIndex(null);
-    setClosingPlaceId(null);
-  }, [place?.id]);
+
 
   if (!place) return null;
 

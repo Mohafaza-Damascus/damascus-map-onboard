@@ -11,7 +11,7 @@ import {
   BuildingsIcon,
   BusIcon,
   CastleTurretIcon,
-  ChalkboardTeacherIcon,
+ 
   ChurchIcon,
   CoinsIcon,
   CreditCardIcon,
@@ -24,7 +24,7 @@ import {
   GraduationCapIcon,
   HandshakeIcon,
   HeartbeatIcon,
-  HospitalIcon,
+ 
   IdentificationCardIcon,
   MapPinIcon,
   MaskHappyIcon,
@@ -35,7 +35,7 @@ import {
   PaintBrushIcon,
   PaletteIcon,
   ParkIcon,
-  PathIcon,
+ 
   PhoneIcon,
   PillIcon,
   ScalesIcon,
@@ -48,7 +48,7 @@ import {
   TreeIcon,
   SoccerBallIcon,
   StethoscopeIcon,
-  BookIcon,
+
 } from "@phosphor-icons/react/ssr";
 
 const icons: Record<string, typeof MapPinIcon> = {

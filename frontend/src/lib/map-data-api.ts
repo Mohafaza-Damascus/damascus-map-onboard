@@ -1,8 +1,24 @@
 import { getApiBaseUrl, getAssetUrl } from "./api-config";
+import type { AdminAreaProperties } from "@/components/AdminAreaCard";
+import type { TransitLine } from "@/components/TransitDrawer";
+import type { mergePlatformCategories } from "./platform-categories";
 
-let adminAreasPromise: Promise<any> | null = null;
-let transitLinesPromise: Promise<any> | null = null;
-let categoriesPromise: Promise<any> | null = null;
+export type AdminAreasGeoJSON = GeoJSON.FeatureCollection<
+  GeoJSON.Polygon | GeoJSON.MultiPolygon,
+  AdminAreaProperties
+>;
+
+export interface TransitLinesResponse {
+  results?: Array<TransitLine & { routes: Partial<TransitLine>[] }>;
+}
+
+export interface CategoriesResponse {
+  results?: Parameters<typeof mergePlatformCategories>[0];
+}
+
+let adminAreasPromise: Promise<AdminAreasGeoJSON> | null = null;
+let transitLinesPromise: Promise<TransitLinesResponse | null> | null = null;
+let categoriesPromise: Promise<CategoriesResponse> | null = null;
 
 export function loadAdminAreas() {
   if (!adminAreasPromise) {

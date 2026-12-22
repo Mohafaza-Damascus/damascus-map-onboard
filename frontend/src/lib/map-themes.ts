@@ -182,8 +182,13 @@ const darkMapColors: ThemeConfig['colors'] = {
   halo: '#252b29',
 };  
 
+interface ThemeableMap {
+  getLayer(id: string): unknown;
+  getPaintProperty(layerId: string, name: string): unknown;
+  setPaintProperty(layerId: string, name: string, value: unknown): void;
+}
 export function applyThemeToMap(
-  map: any,
+ map: ThemeableMap | null | undefined,
   themeKey: ThemeKey,
   colorMode: MapColorMode = 'light',
 ) {
@@ -239,12 +244,12 @@ export function applyThemeToMap(
     map.setPaintProperty(id, prop, color);
   });
 
-  const safeSetPaint = (layerId: string, prop: string, value: any) => {
+const safeSetPaint = (layerId: string, prop: string, value: unknown) => {
     try {
       if (map.getLayer(layerId)) {
         map.setPaintProperty(layerId, prop, value);
       }
-    } catch (e) {
+    } catch {
       // طبقة اختيارية غير متوفرة
     }
   };

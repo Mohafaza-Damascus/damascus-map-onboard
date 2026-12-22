@@ -7699,7 +7699,7 @@
         "pcode": null,
         "level": 9,
         "level_name": "بلدية",
-        "name_ar": "  المهاجرين",
+        "name_ar": "المهاجرين",
         "name_en": "Al-Muhajireen Municipality",
         "parent_id": 470,
         "parent_name_ar": "القطاع الثاني",
@@ -21703,7 +21703,7 @@
         "name_ar": "حي أبو رمانة",
         "name_en": "Abu Rummaneh",
         "parent_id": 357,
-        "parent_name_ar": "  المهاجرين",
+        "parent_name_ar": "المهاجرين",
         "boundary_source": {
           "type": "qgis2web_neighborhood_layer",
           "layer": "حدود ادارية — أحياء_Project",
@@ -26140,7 +26140,7 @@
         "name_ar": "حي الحبوبي",
         "name_en": "Al-Haboubi",
         "parent_id": 357,
-        "parent_name_ar": "  المهاجرين",
+        "parent_name_ar": "المهاجرين",
         "boundary_source": {
           "type": "qgis2web_neighborhood_layer",
           "layer": "حدود ادارية — أحياء_Project",
@@ -29436,7 +29436,7 @@
         "name_ar": "حي الروضة",
         "name_en": "Al-Rawda",
         "parent_id": 357,
-        "parent_name_ar": "  المهاجرين",
+        "parent_name_ar": "المهاجرين",
         "boundary_source": {
           "type": "qgis2web_neighborhood_layer",
           "layer": "حدود ادارية — أحياء_Project",
@@ -39992,7 +39992,7 @@
         "name_ar": "حي المالكي",
         "name_en": "Al-Maliki",
         "parent_id": 357,
-        "parent_name_ar": "  المهاجرين",
+        "parent_name_ar": "المهاجرين",
         "boundary_source": {
           "type": "qgis2web_neighborhood_layer",
           "layer": "حدود ادارية — أحياء_Project",
@@ -41484,7 +41484,7 @@
         "name_ar": "حي المرابط",
         "name_en": "Al-Murabit",
         "parent_id": 357,
-        "parent_name_ar": "  المهاجرين",
+        "parent_name_ar": "المهاجرين",
         "boundary_source": {
           "type": "qgis2web_neighborhood_layer",
           "layer": "حدود ادارية — أحياء_Project",
@@ -43177,7 +43177,7 @@
         "name_ar": "حي المصطبة",
         "name_en": "Al-Mastaba",
         "parent_id": 357,
-        "parent_name_ar": "  المهاجرين",
+        "parent_name_ar": "المهاجرين",
         "boundary_source": {
           "type": "qgis2web_neighborhood_layer",
           "layer": "حدود ادارية — أحياء_Project",
@@ -61488,7 +61488,7 @@
         "name_ar": "حي شورى",
         "name_en": "Shura",
         "parent_id": 357,
-        "parent_name_ar": "  المهاجرين",
+        "parent_name_ar": "المهاجرين",
         "boundary_source": {
           "type": "qgis2web_neighborhood_layer",
           "layer": "حدود ادارية — أحياء_Project",

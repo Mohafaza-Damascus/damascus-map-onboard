@@ -1,16 +1,39 @@
 "use client";
-
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import MapOverlays from "./MapOverlays";
+import { useSelectedStreet } from "@/hooks/useSelectedStreet";
+import { useTransitLayer } from "@/hooks/useTransitLayer";
+import {
+  COLOR_MODE_KEY,
+  COLOR_MODE_EVENT,
+  DEFAULT_CENTER,
+  DEFAULT_ZOOM,
+  type SavedPlaceCamera,
+  type PoiGeoJSON,
+  subcategorySlugs,
+  getGeoJSONSource,
+  isFeatureCollection,
+  markEventHandled,
+  isEventHandled,
+  fitDamascusBounds,
+  setPoiFilter,
+} from "@/lib/map-helpers";
+import { useEffect, useRef, useState, useCallback, useMemo,useSyncExternalStore } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { MapLayerMouseEvent, SymbolLayerSpecification } from "maplibre-gl";
+import type {
+  FilterSpecification,
+  Map as MapLibreMap,
+  MapLayerMouseEvent,
+  MapMouseEvent,
+  SymbolLayerSpecification,
+} from "maplibre-gl";
 import { ThemeKey, THEMES, applyThemeToMap } from "@/lib/map-themes";
 import DamasceneSearchBar, { SearchResultItem } from "./DamasceneSearchBar";
 import CategoryCommandBar from "./CategoryCommandBar";
 import type { CategoryInfo } from "./LayersPanel";
 import PlaceDetailDrawer, { PlaceDetailData } from "./PlaceDetailDrawer";
 import { createPlacePreview } from "@/lib/place-preview";
-import { watchPlaces } from "@/lib/places-refresh";
-import { useDatabaseMapData } from "@/lib/database-map-style";
+
+import { applyDatabaseMapData } from "@/lib/database-map-style";
 import UserLocationButton from "./UserLocationButton";
 import { useUserLocation } from "./useUserLocation";
 import {
@@ -18,8 +41,7 @@ import {
   mergePlatformCategories,
 } from "@/lib/platform-categories";
 import RoutingPanel from "./RoutingPanel";
-import type { RouteResult } from "@/lib/routing-api";
-import TransitDrawer, { TransitLine, TransitStop } from "./TransitDrawer";
+import TransitDrawer from "./TransitDrawer";
 import { getApiBaseUrl, getAssetUrl, getAssetPath } from "@/lib/api-config";
 import { getFeatureBounds, getChildNeighborhoods, labelAreaMask } from "@/lib/geo-utils";
 import {
@@ -33,175 +55,69 @@ import {
 } from "@/lib/poi-marker-icons";
 import {
   Palette,
-  ChevronLeft,
-  EyeOff,
-  Hospital,
-  GraduationCap,
-  Landmark,
-  Sparkles,
-  Wrench,
-  Shield,
-  Coins,
   Bus,
-  MapPin,
-  ArrowLeft,
+ ArrowLeft,
   Layers,
-  Route,
-  X,
-  Sun,
-  Moon,
   Box,
 } from "lucide-react";
 import {
   loadAdminAreas,
-  loadTransitLines,
   loadCategories,
+  type AdminAreasGeoJSON,
 } from "@/lib/map-data-api";
 import AdminAreaCard, { AdminAreaProperties } from "./AdminAreaCard";
-
+import { useRoutingLayer } from "@/hooks/useRoutingLayer";
 // interface MapViewerProps {
 //   initialCenter?: [number, number];
 //   initialZoom?: number;
 // }
 
+type AdminFeature = AdminAreasGeoJSON["features"][number];
 
-// ثوابت مستقرة في الذاكرة لمنع إعادة بناء الخريطة وتفادي الوميض (Anti-Flash Architecture)
-const DAMASCUS_BOUNDS: [[number, number], [number, number]] = [
-  [36.175, 33.445],
-  [36.37, 33.58],
-];
-const DEFAULT_CENTER: [number, number] = [36.273, 33.512]; // المركز الجغرافي الشامل لمحافظة دمشق
-const DEFAULT_ZOOM = 11.2;
-// const DAMASCUS_OVERVIEW_CENTER: [number, number] = [36.273, 33.512];
-//const DAMASCUS_OVERVIEW_ZOOM = 11.2;
-const THREE_D_VIDEO_URL = "https://youtu.be/LDo_ec-INyQ?si=NyE6a-28GdyKHIvJ";
+const subscribeColorMode = (onStoreChange: () => void) => {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === COLOR_MODE_KEY) onStoreChange();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(COLOR_MODE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(COLOR_MODE_EVENT, onStoreChange);
+  };
+};
 
-function subcategorySlugs(categories: CategoryInfo[], slug: string | null): string[] {
-  if (!slug) return [];
-  return [slug, ...categories.flatMap((category) =>
-    category.subcategories?.filter((sub) => sub.parent_slug === slug).map((sub) => sub.slug) || [],
-  )];
-}
-function fitDamascusBounds(map: any, duration = 1000) {
-  if (!map) return;
-  map.fitBounds(DAMASCUS_BOUNDS, {
-    padding: { top: 60, bottom: 60, left: 60, right: 60 },
-    duration,
-    maxZoom: 11.6,
-  });
-}
-function setPoiFilter(map: any, filter: any) {
-  if (!map) return;
-  if (map.getLayer("places-poi-pins")) {
-    map.setFilter("places-poi-pins", filter);
-  }
-  if (map.getLayer("places-poi-labels")) {
-    map.setFilter("places-poi-labels", filter);
-  }
-}
-function createTerminalMarkerElement(
-  label: string,
-  color: string,
-  withDot: boolean,
-  prefixIcon?: string,
-) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "pointer-events-auto cursor-pointer";
-
-  const inner = document.createElement("div");
-  inner.className = "transition-transform duration-200 hover:scale-110";
-  inner.style.cssText =
-    "display:flex;flex-direction:column;align-items:center;";
-
-  const badge = document.createElement("div");
-  badge.style.cssText = `background-color:${color};color:#fff;border:2px solid #fff;box-shadow:0 8px 25px rgba(0,0,0,0.4);border-radius:9999px;padding:4px 10px;font-size:11px;font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap;direction:rtl;`;
-
-  if (withDot) {
-    const dot = document.createElement("span");
-    dot.style.cssText =
-      "width:8px;height:8px;border-radius:50%;background-color:#fff;display:inline-block;";
-    badge.appendChild(dot);
-  } else if (prefixIcon) {
-    const icon = document.createElement("span");
-    icon.textContent = prefixIcon;
-    badge.appendChild(icon);
-  }
-
-  const text = document.createElement("span");
-  text.textContent = label;
-  badge.appendChild(text);
-
-  const stem = document.createElement("div");
-  stem.style.cssText = `width:2px;height:6px;background-color:${color};`;
-
-  const pin = document.createElement("div");
-  pin.style.cssText = `width:12px;height:12px;border-radius:50%;background-color:${color};border:2.5px solid #fff;box-shadow:0 0 10px ${color};`;
-
-  inner.append(badge, stem, pin);
-  wrapper.appendChild(inner);
-  return wrapper;
-}
-
-function createStopMarkerElement(
-  number: number,
-  color: string,
-  title: string,
-) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "pointer-events-auto cursor-pointer";
-  wrapper.title = title;
-
-  const circle = document.createElement("div");
-  circle.className = "transition-transform duration-150 hover:scale-125";
-  circle.style.cssText = `width:24px;height:24px;border-radius:50%;background-color:#fff;color:#18181b;border:3px solid ${color};box-shadow:0 3px 10px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;font-family:monospace;transform-origin:center center;`;
-  circle.textContent = String(number);
-
-  wrapper.appendChild(circle);
-  return wrapper;
-}
-export default function MapViewer({
-
-}) {
+const getColorModeSnapshot = () =>
+  localStorage.getItem(COLOR_MODE_KEY) === "dark";
+ 
+  export default function MapViewer({}) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<any>(null);
+  const mapInstanceRef = useRef<MapLibreMap | null>(null);
   const basemapLabels = useRef<SymbolLayerSpecification[]>([]);
   const maskedLabels = useRef(new Set<string>());
-  const routingMarkersRef = useRef<any[]>([]);
+ 
   const poiRequestRef = useRef<AbortController | null>(null);
+ 
   const clearPoiHoverRef = useRef(() => {});
   const [loading, setLoading] = useState(true);
-  const userLocation = useUserLocation(loading ? null : mapInstanceRef.current);
+  const [mapInstance, setMapInstance] =
+  useState<Parameters<typeof useUserLocation>[0]>(null);
+  const userLocation = useUserLocation(loading ? null : mapInstance);
 
   // الهوية البصرية مستقلة عن الوضع الليلي
   const [activeTheme, setActiveTheme] = useState<ThemeKey>("classic");
 
-  // الوضع الليلي
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  const [themePreferenceLoaded, setThemePreferenceLoaded] = useState(false);
-  const [isThreeDNoticeOpen, setIsThreeDNoticeOpen] = useState(false);
-  const [mapViewMode, setMapViewMode] = useState<"2d" | "3d">("2d");
+const isDarkMode = useSyncExternalStore(
+  subscribeColorMode,
+  getColorModeSnapshot,
+  () => false,
+);
+const [isThreeDNoticeOpen, setIsThreeDNoticeOpen] = useState(false);
+const [mapViewMode, setMapViewMode] = useState<"2d" | "3d">("2d");
 
-
-
-    // استعادة الوضع المحفوظ عند فتح الصفحة
-  useEffect(() => {
-    const savedMode = localStorage.getItem("damasguide-color-mode");
-
-    setIsDarkMode(savedMode === "dark");
-    setThemePreferenceLoaded(true);
-  }, []);
-
-  // تطبيق الوضع على كامل الواجهة وحفظ الاختيار
-  useEffect(() => {
-    if (!themePreferenceLoaded) return;
-
-    document.documentElement.classList.toggle("dark", isDarkMode);
-
-    localStorage.setItem(
-      "damasguide-color-mode",
-      isDarkMode ? "dark" : "light",
-    );
-  }, [isDarkMode, themePreferenceLoaded]);
+// تطبيق الوضع على كامل الواجهة
+useEffect(() => {
+  document.documentElement.classList.toggle("dark", isDarkMode);
+}, [isDarkMode]);
 
   const closeThreeDNotice = () => {
     setIsThreeDNoticeOpen(false);
@@ -212,18 +128,18 @@ export default function MapViewer({
   const [categories, setCategories] =
     useState<CategoryInfo[]>(PLATFORM_CATEGORIES);
   const categoriesRef = useRef(categories);
-  categoriesRef.current = categories;
+
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const selectedCategoriesRef = useRef<string[]>([]);
-  selectedCategoriesRef.current = selectedCategories;
+ 
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(
     null,
   );
   const selectedSubcategoryRef = useRef<string | null>(null);
-  selectedSubcategoryRef.current = selectedSubcategory;
+
   const [selectedSector, setSelectedSector] = useState<string | null>(null);
   const selectedSectorRef = useRef<string | null>(null);
-  selectedSectorRef.current = selectedSector;
+  
   const [availableSectors, setAvailableSectors] = useState<
     Array<{ slug: string; label: string }>
   >([]);
@@ -231,7 +147,7 @@ export default function MapViewer({
   // 2. حالة طبقة التقسيمات الإدارية والتسلسل الهرمي الذكي (البلديات والأحياء)
   const [showAdminAreas, setShowAdminAreas] = useState(true);
   const showAdminAreasRef = useRef(showAdminAreas);
-  showAdminAreasRef.current = showAdminAreas;
+
   const [selectedArea, setSelectedArea] = useState<AdminAreaProperties | null>(
     null,
   );
@@ -247,24 +163,24 @@ export default function MapViewer({
     neighborhoods_count?: number;
     point?: { x: number; y: number };
   } | null>(null);
-  const [selectedStreet, setSelectedStreet] = useState<SearchResultItem | null>(
-    null,
-  );
+const { selectedStreet, handleHighlightStreet, clearSelectedStreet } =
+  useSelectedStreet({ mapInstanceRef });
 
-  const [adminFeatures, setAdminFeatures] = useState<any[]>([]);
-  const adminGeoJsonRef = useRef<any>(null);
+  const [adminFeatures, setAdminFeatures] = useState<AdminFeature[]>([]);
+  const adminGeoJsonRef = useRef<AdminAreasGeoJSON | null>(null);
   const hoveredSectorIdRef = useRef<number | null>(null);
   const hoveredMunIdRef = useRef<number | null>(null);
   const hoveredNeighIdRef = useRef<number | null>(null);
   const selectedMunIdRef = useRef<number | null>(null);
   const selectedNeighIdRef = useRef<number | null>(null);
-  const maplibreglRef = useRef<any>(null);
+  const maplibreglRef = useRef<typeof import("maplibre-gl") | null>(null);
   const handleSelectLandmarkRef = useRef<(item: LandmarkSelectPayload) => void>(
     () => {},
   );
 
   const clearAdminSelection = useCallback(() => {
     const map = mapInstanceRef.current;
+  
     for (const ref of [
       selectedMunIdRef,
       selectedNeighIdRef,
@@ -309,13 +225,9 @@ export default function MapViewer({
       if (data && Array.isArray(data.features)) {
         setAdminFeatures(data.features);
 
-        const source = mapInstanceRef.current?.getSource(
-          "admin-boundaries",
+       getGeoJSONSource(mapInstanceRef.current, "admin-boundaries")?.setData(
+          data,
         );
-
-        if (source && "setData" in source) {
-          source.setData(data);
-        }
       }
     })
     .catch((error) => {
@@ -331,51 +243,25 @@ export default function MapViewer({
 
   
 //const [showTransitLines, setShowTransitLines] = useState(false);
-  const [isTransitDrawerOpen, setIsTransitDrawerOpen] = useState(false);
-  const [transitLines, setTransitLines] = useState<TransitLine[]>([]);
-  const [selectedTransitLine, setSelectedTransitLine] =
-    useState<TransitLine | null>(null);
-  const transitMarkersRef = useRef<any[]>([]);
-
-  useEffect(() => {
-  let active = true;
-
-  loadTransitLines()
-    .then((data) => {
-      if (!active || !data?.results) return;
-
-      setTransitLines(
-        data.results.flatMap(
-          (line: TransitLine & { routes: Partial<TransitLine>[] }) =>
-            line.routes
-              .filter((route) => route.geometry?.coordinates?.length)
-              .map((route) => ({
-                ...line,
-                ...route,
-                name: line.name,
-              })),
-        ),
-      );
-    })
-    .catch((err) => {
-      if (active) {
-        console.warn("Failed to load transit lines:", err);
-      }
-    });
-
-  return () => {
-    active = false;
-  };
-}, []);
+  
+ const {
+  isTransitDrawerOpen,
+  setIsTransitDrawerOpen,
+  transitLines,
+  selectedTransitLine,
+  setSelectedTransitLine,
+  handleSelectTransitStop,
+} = useTransitLayer({ mapInstanceRef, maplibreglRef });
 
   const [selectedPlace, setSelectedPlace] = useState<PlaceDetailData | null>(
     null,
   );
   const selectedPlaceRef = useRef<PlaceDetailData | null>(null);
-  selectedPlaceRef.current = selectedPlace;
-  const placeCameraRef = useRef<any>(null);
+ 
+ const placeCameraRef = useRef<SavedPlaceCamera | null>(null);
   const focusedPlaceRef = useRef<number | null>(null);
   const closePlace = useCallback(() => {
+   
     const camera = placeCameraRef.current;
     placeCameraRef.current = null;
     focusedPlaceRef.current = null;
@@ -389,6 +275,7 @@ export default function MapViewer({
 
   useEffect(() => {
     const map = mapInstanceRef.current;
+    
     if (!map?.getSource("places-poi-source")) return;
 
 
@@ -402,12 +289,19 @@ export default function MapViewer({
       ) {
         if (!placeCameraRef.current) {
           map.stop();
+         const center = map.getCenter();
+          const padding = map.getPadding();
           placeCameraRef.current = {
-            center: map.getCenter().toArray(),
+            center: [center.lng, center.lat],
             zoom: map.getZoom(),
             bearing: map.getBearing(),
             pitch: map.getPitch(),
-            padding: { ...map.getPadding() },
+            padding: {
+              top: padding.top ?? 0,
+              bottom: padding.bottom ?? 0,
+              left: padding.left ?? 0,
+              right: padding.right ?? 0,
+            },
           };
         }
         focusedPlaceRef.current = selectedPlace.id;
@@ -427,12 +321,12 @@ export default function MapViewer({
         });
       }
 
-      const source = map.getSource("places-poi-source");
+     const source = getGeoJSONSource(map, "places-poi-source");
       if (source) {
-        const currentData = (source as any)._data;
-        if (currentData && Array.isArray(currentData.features)) {
+        const currentData = source._data;
+        if (isFeatureCollection(currentData)) {
           const exists = currentData.features.some(
-            (f: any) => Number(f.properties?.id) === Number(selectedPlace.id),
+            (f) => Number(f.properties?.id) === Number(selectedPlace.id),
           );
           const subcategory = categories
             .find((c) => c.slug === selectedPlace.category?.slug)
@@ -449,12 +343,12 @@ export default function MapViewer({
             !exists ||
             (selectedPlace.sub_category?.name_ar &&
               currentData.features.some(
-                (f: any) =>
+                (f) =>
                   Number(f.properties?.id) === Number(selectedPlace.id) &&
                   f.properties?.poi_pin !== pinId,
               ))
           ) {
-            const newFeature = {
+            const newFeature: GeoJSON.Feature = {
               type: "Feature",
               id: selectedPlace.id,
               geometry: {
@@ -476,15 +370,15 @@ export default function MapViewer({
                   selectedPlaceRef.current !== selectedPlace
                 )
                   return;
-                const latest = (map.getSource("places-poi-source") as any)
-                  ?._data;
-                if (!latest) return;
-                map.getSource("places-poi-source").setData({
+                const latestSource = getGeoJSONSource(map, "places-poi-source");
+                const latest = latestSource?._data;
+                if (!latestSource || !isFeatureCollection(latest)) return;
+                latestSource.setData({
                   type: "FeatureCollection",
                   features: [
                     newFeature,
                     ...latest.features.filter(
-                      (feature: any) =>
+                      (feature) =>
                         Number(feature.properties?.id) !==
                         Number(selectedPlace.id),
                     ),
@@ -497,28 +391,44 @@ export default function MapViewer({
           }
         }
       }
-const placeId = Number(selectedPlace.id);
+     const placeId = Number(selectedPlace.id);
       setPoiFilter(map, ["==", ["to-number", ["get", "id"]], placeId]);
 
     } else {
-placeCameraRef.current = null;
+    placeCameraRef.current = null;
       focusedPlaceRef.current = null;
       setPoiFilter(map, null);
   
     }
   }, [loading, selectedPlace, categories]);
 
-  const [routingDestination, setRoutingDestination] = useState<{
-    lat: number;
-    lon: number;
-    title: string;
-  } | null>(null);
-  const [routePickMode, setRoutePickMode] = useState<"destination" | null>(
-    null,
-  );
-  const routePickModeRef = useRef<"destination" | null>(null);
-  routePickModeRef.current = routePickMode;
+const {
+  routingDestination,
+  setRoutingDestination,
+  routePickMode,
+  setRoutePickMode,
+  routePickModeRef,
+  handleApplyRouteGeoJSON,
+  handleClearRoute,
+} = useRoutingLayer({ mapInstanceRef, maplibreglRef });
 
+useEffect(() => {
+  categoriesRef.current = categories;
+  selectedCategoriesRef.current = selectedCategories;
+  selectedSubcategoryRef.current = selectedSubcategory;
+  selectedSectorRef.current = selectedSector;
+  showAdminAreasRef.current = showAdminAreas;
+  selectedPlaceRef.current = selectedPlace;
+
+}, [
+  categories,
+  selectedCategories,
+  selectedSubcategory,
+  selectedSector,
+  showAdminAreas,
+  selectedPlace,
+  routePickMode,
+]);
   useEffect(() => {
   let active = true;
 
@@ -540,10 +450,10 @@ placeCameraRef.current = null;
 }, []);
 
   const refreshPoiLayer = useCallback(
-    async (map: any, catSlugs: string[]) => {
+    async (map: MapLibreMap, catSlugs: string[]) => {
       if (!map?.getSource("admin-boundaries")) return;
 
-      let source = map.getSource("places-poi-source");
+       let source = getGeoJSONSource(map, "places-poi-source");
 
       if (!source) {
         map.addSource("places-poi-source", {
@@ -622,8 +532,10 @@ placeCameraRef.current = null;
             "text-halo-width": 2.0,
           },
         });
-
-        const poiPopup = new maplibreglRef.current.Popup({
+        
+        const maplibregl = maplibreglRef.current;
+        if (!maplibregl) return;
+       const poiPopup = new maplibregl.Popup({
           closeButton: false,
           closeOnClick: false,
           anchor: "bottom",
@@ -641,38 +553,37 @@ placeCameraRef.current = null;
         map.on("movestart", clearPoiHover);
 
         // حدث النقر على المنشأة أو تسميتها
-        const handlePoiClick = async (e: any) => {
-          if (routePickModeRef.current) return;
-          clearPoiHover();
-          if (e.originalEvent) {
-            (e.originalEvent as any)._handledByLayer = true;
-          }
+const handlePoiClick = async (e: MapLayerMouseEvent) => {
+  if (routePickModeRef.current) return;
+  clearPoiHover();
+  markEventHandled(e.originalEvent);
 
-          if (e.features && e.features[0]) {
-            clearAdminSelection();
-            const placeId = e.features[0].properties.id;
-            const preview = createPlacePreview(
-              e.features[0].properties,
-              e.features[0].geometry.coordinates,
-            );
-            setSelectedPlace(preview);
-            setSelectedArea(null);
-            setSelectedMunicipality(null);
-            setSelectedNeighborhood(null);
-            setRoutingDestination(null);
-            try {
-              const pRes = await fetch(`${getApiBaseUrl()}/places/${placeId}/`);
-              if (pRes.ok) {
-                const pData = await pRes.json();
-                setSelectedPlace((current) =>
-                  current === preview ? pData : current,
-                );
-              }
-            } catch (err) {
-              console.error("Error fetching place detail:", err);
-            }
-          }
-        };
+  const feature = e.features?.[0];
+  if (feature && feature.geometry.type === "Point") {
+    clearAdminSelection();
+    const placeId = feature.properties.id;
+    const preview = createPlacePreview(
+      feature.properties,
+      feature.geometry.coordinates as [number, number],
+    );
+    setSelectedPlace(preview);
+    setSelectedArea(null);
+    setSelectedMunicipality(null);
+    setSelectedNeighborhood(null);
+    setRoutingDestination(null);
+    try {
+      const pRes = await fetch(`${getApiBaseUrl()}/places/${placeId}/`);
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        setSelectedPlace((current) =>
+          current === preview ? pData : current,
+        );
+      }
+    } catch (err) {
+      console.error("Error fetching place detail:", err);
+    }
+  }
+};
 
         map.on("click", "places-poi-pins", handlePoiClick);
         map.on("click", "places-poi-labels", handlePoiClick);
@@ -699,7 +610,7 @@ placeCameraRef.current = null;
             "";
           tooltip.append(title, category);
           poiPopup
-            .setLngLat(feature.geometry.coordinates)
+           .setLngLat(feature.geometry.coordinates as [number, number])
             .setDOMContent(tooltip)
             .addTo(map);
         });
@@ -717,54 +628,20 @@ placeCameraRef.current = null;
         map.on("mouseleave", "places-poi-labels", () => {
           map.getCanvas().style.cursor = "";
         });
-
-        source = map.getSource("places-poi-source");
+            source = getGeoJSONSource(map, "places-poi-source");
       }
 
       // Abort older category/viewport requests so late responses never replace newer data.
       poiRequestRef.current?.abort();
       const controller = new AbortController();
       poiRequestRef.current = controller;
-      if (!catSlugs.length && !selectedPlaceRef.current) {
-        clearPoiHoverRef.current();
-        source?.setData({ type: "FeatureCollection", features: [] });
+    if (!catSlugs.length) {
+        if (!selectedPlaceRef.current) {
+          clearPoiHoverRef.current();
+          source?.setData({ type: "FeatureCollection", features: [] });
+        }
         return;
       }
-      const selectedId = selectedPlaceRef.current?.id;
-      if (selectedId) {
-        try {
-          const detail = await fetch(
-            `${getApiBaseUrl()}/places/${selectedId}/`,
-            { signal: controller.signal, cache: "no-store" },
-          );
-          if (controller.signal.aborted) return;
-          if (selectedPlaceRef.current?.id === selectedId) {
-            if (detail.status === 404) closePlace();
-            else if (detail.ok) {
-              const updated = await detail.json();
-              if (controller.signal.aborted) return;
-              if (
-                selectedPlaceRef.current?.id === selectedId &&
-                JSON.stringify(updated) !==
-                  JSON.stringify(selectedPlaceRef.current)
-              ) {
-                if (
-                  updated.location.latitude !==
-                    selectedPlaceRef.current.location.latitude ||
-                  updated.location.longitude !==
-                    selectedPlaceRef.current.location.longitude
-                )
-                  focusedPlaceRef.current = null;
-                setSelectedPlace(updated);
-              }
-            }
-          }
-        } catch (error) {
-          if (controller.signal.aborted) return;
-          console.warn("Place detail refresh failed:", error);
-        }
-      }
-      if (!catSlugs.length) return;
 
       // جلب نقاط التصنيفات المحددة فقط عند الطلب
       try {
@@ -787,10 +664,10 @@ placeCameraRef.current = null;
           cache: "no-store",
         });
         if (!res.ok) return;
-        const geojson = await res.json();
+        const geojson = (await res.json()) as PoiGeoJSON;
         if (controller.signal.aborted || mapInstanceRef.current !== map) return;
         if (source) {
-          const iconNames = geojson.features.map((feature: any) =>
+          const iconNames = geojson.features.map((feature) =>
             getSubcategoryPinIcon(
               feature.properties?.sub_category_slug,
               feature.properties?.sub_category_icon,
@@ -800,7 +677,7 @@ placeCameraRef.current = null;
           await registerPoiPinIcons(map, iconNames);
           if (controller.signal.aborted || mapInstanceRef.current !== map)
             return;
-          geojson.features = geojson.features.map((feature: any) => ({
+          geojson.features = geojson.features.map((feature) => ({
             ...feature,
             properties: {
               ...feature.properties,
@@ -837,230 +714,49 @@ placeCameraRef.current = null;
           console.warn("Error refreshing POI layers:", e);
       }
     },
-    [closePlace, clearAdminSelection],
+    [clearAdminSelection, routePickModeRef, setRoutingDestination],
   );
 
-  useEffect(() => {
-    const stop = watchPlaces(async () => {
-      const map = mapInstanceRef.current;
-      if (
-        map?.isStyleLoaded() &&
-        (selectedCategoriesRef.current.length || selectedPlaceRef.current)
-      )
-        await refreshPoiLayer(map, selectedCategoriesRef.current);
-    });
+ useEffect(() => {
     return () => {
-      stop();
+      // Read latest AbortController on unmount; capturing at mount would stay null.
       poiRequestRef.current?.abort();
     };
-  }, [refreshPoiLayer]);
+  }, []);
 
   useEffect(() => {
     if (loading) return;
     const map = mapInstanceRef.current;
+  
     if (!map) return;
     const moved = () => {
       if (selectedCategoriesRef.current.length)
         void refreshPoiLayer(map, selectedCategoriesRef.current);
     };
     map.on("moveend", moved);
-    return () => map.off("moveend", moved);
+    return () => {map.off("moveend", moved);};
   }, [loading, refreshPoiLayer]);
 
-  // عرض مسار الخط المختار حصراً ومحطاته بدقة (Option B - Zero Clutter)
-  const renderSelectedTransitRoute = useCallback(
-    (map: any, line: TransitLine | null) => {
-      if (!map || !map.isStyleLoaded()) return;
+ 
 
-      transitMarkersRef.current.forEach((m) => m.remove());
-      transitMarkersRef.current = [];
-
-      const maplibregl = maplibreglRef.current;
-
-      if (!line) {
-        [
-          "selected-transit-line",
-          "selected-transit-return",
-          "selected-transit-casing",
-          "selected-transit-shadow",
-        ].forEach((id) => {
-          if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
-        });
-        return;
-      }
-
-      const counterpart = transitLines.find(
-        (item) => item.id === line.id && item.direction !== line.direction,
-      );
-      const displayedRoutes = counterpart ? [line, counterpart] : [line];
-      const geojsonData = {
-        type: "FeatureCollection",
-        features: displayedRoutes.map((item) => ({
-          type: "Feature",
-          geometry: item.geometry,
-          properties: {
-            color: item.color,
-            code: item.code,
-            name: item.name,
-            selected: item.route_id === line.route_id,
-          },
-        })),
-      };
-
-      if (map.getSource("selected-transit-source")) {
-        map.getSource("selected-transit-source").setData(geojsonData);
-      } else {
-        map.addSource("selected-transit-source", {
-          type: "geojson",
-          data: geojsonData,
-        });
-        map.addLayer({
-          id: "selected-transit-shadow",
-          type: "line",
-          source: "selected-transit-source",
-          paint: {
-            "line-color": "#032d27",
-            "line-width": 12.0,
-            "line-opacity": 0.35,
-            "line-blur": 3.5,
-          },
-        });
-        map.addLayer({
-          id: "selected-transit-casing",
-          type: "line",
-          source: "selected-transit-source",
-          paint: {
-            "line-color": "#ffffff",
-            "line-width": 8.5,
-            "line-opacity": 0.98,
-          },
-        });
-        map.addLayer({
-          id: "selected-transit-line",
-          type: "line",
-          source: "selected-transit-source",
-          filter: ["==", ["get", "selected"], true],
-          paint: {
-            "line-color": ["get", "color"],
-            "line-width": 5.5,
-            "line-opacity": 1.0,
-          },
-        });
-        map.addLayer({
-          id: "selected-transit-return",
-          type: "line",
-          source: "selected-transit-source",
-          filter: ["==", ["get", "selected"], false],
-          paint: {
-            "line-color": ["get", "color"],
-            "line-width": 4,
-            "line-opacity": 0.8,
-            "line-dasharray": [2, 2],
-          },
-        });
-      }
-
-      [
-        "selected-transit-shadow",
-        "selected-transit-casing",
-        "selected-transit-line",
-        "selected-transit-return",
-      ].forEach((id) => {
-        if (map.getLayer(id))
-          map.setLayoutProperty(id, "visibility", "visible");
-      });
-      map.setPaintProperty("selected-transit-line", "line-color", line.color);
-
-      if (maplibregl) {
-      const startEl = createTerminalMarkerElement(
-          `انطلاق: ${line.start_terminal.name.split("/")[0]}`,
-          "#10b981",
-          true,
-        );
-        transitMarkersRef.current.push(
-          new maplibregl.Marker({ element: startEl, anchor: "bottom" })
-            .setLngLat(line.start_terminal.coordinates)
-            .addTo(map),
-        );
-
-        const destEl = createTerminalMarkerElement(
-          `وصول: ${line.destination_terminal.name.split("/")[0]}`,
-          "#ea580c",
-          false,
-          "🏁",
-        );
-        transitMarkersRef.current.push(
-          new maplibregl.Marker({ element: destEl, anchor: "bottom" })
-            .setLngLat(line.destination_terminal.coordinates)
-            .addTo(map),
-        );
-
-        line.stops.forEach((stop, idx) => {
-          if (idx === 0 || idx === line.stops.length - 1) return;
-          const stopEl = createStopMarkerElement(
-            idx + 1,
-            line.color,
-            `موقف ${idx + 1}: ${stop.name}`,
-          );
-          stopEl.addEventListener("click", (e) => {
-            e.stopPropagation();
-            map.flyTo({ center: stop.coordinates, zoom: 16, duration: 600 });
-          });
-          transitMarkersRef.current.push(
-            new maplibregl.Marker({ element: stopEl, anchor: "center" })
-              .setLngLat(stop.coordinates)
-              .addTo(map),
-          );
-        });
-
-        if (line.geometry?.coordinates?.length) {
-          const bounds = new maplibregl.LngLatBounds();
-          displayedRoutes.forEach((item) =>
-            item.geometry.coordinates.forEach((pt: [number, number]) =>
-              bounds.extend(pt),
-            ),
-          );
-          const isMobile =
-            typeof window !== "undefined" && window.innerWidth < 640;
-          map.fitBounds(bounds, {
-            padding: isMobile
-              ? { top: 90, bottom: 280, left: 30, right: 30 }
-              : { top: 90, bottom: 90, left: 400, right: 90 },
-            maxZoom: 15.5,
-            duration: 1000,
-          });
-        }
-      }
-    },
-    [transitLines],
-  );
-
-  const handleSelectTransitStop = useCallback((stop: TransitStop) => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    map.flyTo({
-      center: stop.coordinates,
-      zoom: 16,
-      duration: 800,
-      essential: true,
-    });
-  }, []);
 
   const selectAdminSector = useCallback((sector: AdminAreaProperties) => {
     const map = mapInstanceRef.current;
-    const feature = adminGeoJsonRef.current?.features.find((f: any) => f.properties.id === sector.id);
+
+    const feature = adminGeoJsonRef.current?.features.find((f) => f.properties.id === sector.id);
     const bounds = feature && getFeatureBounds(feature);
     if (!map || !bounds) return;
     clearAdminSelection();
     setActiveAdminSector(sector);
     const camera = map.cameraForBounds(bounds, { padding: 40, maxZoom: 12.8 });
-    if (camera) map.easeTo({ ...camera, zoom: Math.max(12, camera.zoom), duration: 800 });
+    if (camera) map.easeTo({ ...camera, zoom: Math.max(12, camera.zoom ??12), duration: 800 });
   }, [clearAdminSelection]);
 
   // اختيار بلدية معينة (Level 9): عزل حدودها، إظهار أحيائها التابعة، والتقريب الذكي عليها
   const handleSelectMunicipality = useCallback(
-    (props: AdminAreaProperties, feature?: any) => {
+    (props: AdminAreaProperties, feature?: Parameters<typeof getFeatureBounds>[0]) => {
       const map = mapInstanceRef.current;
+
       if (!map) return;
 
       setShowAdminAreas(true);
@@ -1097,7 +793,7 @@ placeCameraRef.current = null;
       const feat =
         feature ||
         adminGeoJsonRef.current?.features?.find(
-          (f: any) => Number(f.properties?.id) === Number(props.id),
+          (f) => Number(f.properties?.id) === Number(props.id),
         );
       if (feat) {
         const bounds = getFeatureBounds(feat);
@@ -1110,16 +806,15 @@ placeCameraRef.current = null;
               : { top: 80, bottom: 180, left: 24, right: 24 },
             maxZoom: 13.8,
           });
-          if (camera) map.easeTo({ ...camera, zoom: Math.max(13, camera.zoom), duration: 1200 });
+          if (camera) map.easeTo({ ...camera, zoom: Math.max(13, camera.zoom ?? 13), duration: 1200 });
         }
       }
     },
-    [],
+    [setRoutingDestination],
   );
 
   // اختيار حي وتقريبه ضمن مجال ظهور حدود الأحياء.
-  const handleSelectNeighborhood = useCallback(
-    (props: AdminAreaProperties, feature?: any) => {
+  const handleSelectNeighborhood = useCallback((props: AdminAreaProperties, feature?: Parameters<typeof getFeatureBounds>[0]) => {
       const map = mapInstanceRef.current;
       if (!map) return;
 
@@ -1146,7 +841,7 @@ placeCameraRef.current = null;
             (f) => Number(f.properties?.id) === Number(parentId),
           ) ||
           adminGeoJsonRef.current?.features?.find(
-            (f: any) => Number(f.properties?.id) === Number(parentId),
+            (f) => Number(f.properties?.id) === Number(parentId),
           );
         if (parentMun) {
           setSelectedMunicipality(parentMun.properties);
@@ -1162,7 +857,7 @@ placeCameraRef.current = null;
       const feat =
         feature ||
         adminGeoJsonRef.current?.features?.find(
-          (f: any) => Number(f.properties?.id) === Number(props.id),
+          (f) => Number(f.properties?.id) === Number(props.id),
         );
       if (feat) {
         const bounds = getFeatureBounds(feat);
@@ -1179,7 +874,7 @@ placeCameraRef.current = null;
         }
       }
     },
-    [adminFeatures],
+    [adminFeatures, setRoutingDestination],
   );
 
   const handleResetToMunicipality = useCallback(() => {
@@ -1200,6 +895,30 @@ placeCameraRef.current = null;
     if (showAdminAreas) setShowAdminAreas(false);
     else handleResetToAllMunicipalities();
   }, [showAdminAreas, clearAdminSelection, handleResetToAllMunicipalities]);
+
+
+const mapHandlersRef = useRef<{
+    closePlace: typeof closePlace;
+    handleResetToAllMunicipalities: typeof handleResetToAllMunicipalities;
+    handleSelectMunicipality: typeof handleSelectMunicipality;
+    handleSelectNeighborhood: typeof handleSelectNeighborhood;
+    refreshPoiLayer: typeof refreshPoiLayer;
+    selectAdminSector: typeof selectAdminSector;
+    userLocation: typeof userLocation;
+  } | null>(null);
+
+  // Sync latest handlers so map event listeners never capture stale closures.
+  useEffect(() => {
+    mapHandlersRef.current = {
+      closePlace,
+      handleResetToAllMunicipalities,
+      handleSelectMunicipality,
+      handleSelectNeighborhood,
+      refreshPoiLayer,
+      selectAdminSector,
+      userLocation,
+    };
+  });
 
   // إعداد وتشغيل الخريطة المتجهة لمرة واحدة فقط عند التركيب (Strictly Once on Mount)
   useEffect(() => {
@@ -1235,7 +954,7 @@ placeCameraRef.current = null;
 
       try {
         const res = await fetch(getAssetUrl("/damascus-clean-style.json?v=2"));
-        const style = useDatabaseMapData(await res.json(), getApiBaseUrl());
+        const style = applyDatabaseMapData(await res.json(), getApiBaseUrl());
         basemapLabels.current = style.layers.filter((layer): layer is SymbolLayerSpecification =>
           layer.type === "symbol" && Boolean(layer.layout?.["text-field"]) && layer.layout?.visibility !== "none"
         );
@@ -1611,12 +1330,12 @@ placeCameraRef.current = null;
               const p = feat.properties as AdminAreaProperties;
               const childCount = adminGeoJsonRef.current
                 ? adminGeoJsonRef.current.features.filter(
-                    (f: any) =>
+                    (f) =>
                       Number(f.properties?.level) === 10 &&
                       Number(f.properties?.parent_id) === id,
                   ).length
                 : undefined;
-              setHoveredAdminArea({
+             setHoveredAdminArea({
                 name_ar: p.name_ar,
                 level: 9,
                 neighborhoods_count: childCount,
@@ -1639,8 +1358,8 @@ placeCameraRef.current = null;
 
           map.on("click", "admin-sectors-fill", (e) => {
             if (routePickModeRef.current || !showAdminAreasRef.current || !e.features?.length) return;
-            (e.originalEvent as any)._handledByLayer = true;
-            selectAdminSector(e.features[0].properties as AdminAreaProperties);
+            markEventHandled(e.originalEvent);
+            mapHandlersRef.current?.selectAdminSector(e.features[0].properties as AdminAreaProperties);
           });
           const hoverSector = (id: number | null) => {
             const previous = hoveredSectorIdRef.current;
@@ -1662,28 +1381,25 @@ placeCameraRef.current = null;
               selectedCategoriesRef.current.length
             )
               return;
-            if (e.originalEvent)
-              (e.originalEvent as any)._handledByLayer = true;
+          markEventHandled(e.originalEvent);
             setHoveredAdminArea(null);
             if (e.features && e.features[0]) {
               const feat = e.features[0];
               const props = feat.properties as AdminAreaProperties;
-              handleSelectMunicipality(props, feat);
+              mapHandlersRef.current?.handleSelectMunicipality(props, feat);
             }
           });
 
           // أحداث التفاعل والنقر على الأحياء
-          const handleNeighClick = (e: any) => {
-            if (routePickModeRef.current) return;
-            if (
-              !showAdminAreasRef.current ||
-              selectedCategoriesRef.current.length ||
-              e.originalEvent?._handledByLayer
-            )
-              return;
-            if (e.originalEvent) {
-              (e.originalEvent as any)._handledByLayer = true;
-            }
+       const handleNeighClick = (e: MapLayerMouseEvent) => {
+  if (routePickModeRef.current) return;
+  if (
+    !showAdminAreasRef.current ||
+    selectedCategoriesRef.current.length ||
+    isEventHandled(e.originalEvent)
+  )
+    return;
+  markEventHandled(e.originalEvent);
 
             const poiLayers = ["places-poi-pins", "places-poi-labels"].filter(
               (id) => Boolean(map.getLayer(id)),
@@ -1702,15 +1418,15 @@ placeCameraRef.current = null;
                 Number(feat.properties.id) !==
                   Number(selectedNeighIdRef.current)
               ) {
-                handleResetToAllMunicipalities();
+                mapHandlersRef.current?.handleResetToAllMunicipalities();
                 return;
               }
               const props = feat.properties as AdminAreaProperties;
-              handleSelectNeighborhood(props, feat);
+              mapHandlersRef.current?.handleSelectNeighborhood(props, feat);
             }
           };
 
-          const handleNeighMove = (e: any) => {
+          const handleNeighMove = (e: MapLayerMouseEvent) => {
             if (selectedCategoriesRef.current.length) return;
             if (e.features && e.features[0]) {
               const isLabel =
@@ -1773,7 +1489,7 @@ placeCameraRef.current = null;
           map.on("mousemove", "admin-neighborhoods-hit", handleNeighMove);
           map.on("mouseleave", "admin-neighborhoods-hit", handleNeighLeave);
 
-          map.on("click", (e: any) => {
+          map.on("click", (e: MapMouseEvent) => {
             if (routePickModeRef.current) {
               const point = {
                 lon: e.lngLat.lng,
@@ -1784,7 +1500,7 @@ placeCameraRef.current = null;
               setRoutePickMode(null);
               return;
             }
-            if (e.originalEvent && (e.originalEvent as any)._handledByLayer)
+            if (isEventHandled(e.originalEvent))
               return;
 
             if (
@@ -1796,7 +1512,7 @@ placeCameraRef.current = null;
                   layers: ["admin-selection-hit"],
                 }).length > 0;
               if (!insideSelectedArea) {
-                handleResetToAllMunicipalities();
+                mapHandlersRef.current?.handleResetToAllMunicipalities();
                 return;
               }
             }
@@ -1824,7 +1540,7 @@ placeCameraRef.current = null;
                 ? map.queryRenderedFeatures(e.point, { layers: activeLayers })
                 : [];
             if (hits && hits.length > 0) return;
-            if (selectedPlaceRef.current) closePlace();
+            if (selectedPlaceRef.current) mapHandlersRef.current?.closePlace();
           });
         };
 
@@ -1836,8 +1552,12 @@ placeCameraRef.current = null;
           isReadyFired = true;
 
           setupAdminLayers();
-          map.on("movestart", (event: any) => {
-            if (event.originalEvent) userLocation.stopFollowing();
+         
+         
+          map.on("movestart", (event) => {
+            if ("originalEvent" in event && event.originalEvent) {
+              mapHandlersRef.current?.userLocation.stopFollowing();
+           }
             for (const ref of [hoveredSectorIdRef, hoveredMunIdRef, hoveredNeighIdRef]) {
               if (ref.current !== null)
                 map.setFeatureState(
@@ -1852,7 +1572,7 @@ placeCameraRef.current = null;
           setupLandmarkLayers(map, getAssetUrl, (item) =>
             handleSelectLandmarkRef.current?.(item),
           );
-          refreshPoiLayer(map, selectedCategoriesRef.current);
+          mapHandlersRef.current?.refreshPoiLayer(map, selectedCategoriesRef.current);
           setLoading(false);
 fitDamascusBounds(map, 0);
         };
@@ -1861,6 +1581,7 @@ fitDamascusBounds(map, 0);
         map.once("load", onReady);
 
         mapInstanceRef.current = map;
+        setMapInstance(map);
       } catch (err) {
         console.error("Error initializing map:", err);
         if (isMounted) setLoading(false);
@@ -1872,10 +1593,11 @@ fitDamascusBounds(map, 0);
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
+        setMapInstance(null);
       }
     };
-  }, []); // مصفوفة فارغة لضمان عدم إعادة إنشاء الخريطة نهائياً عند تغيير أي حالة
-  // تطبيق الهوية البصرية والوضع اللوني الحالي على الخريطة
+  }, [routePickModeRef, setRoutePickMode, setRoutingDestination]);
+
   useEffect(() => {
     if (!loading) {
       applyThemeToMap(
@@ -1938,7 +1660,7 @@ fitDamascusBounds(map, 0);
             : ["==", ["get", "level"], 9],
         );
     });
-    const neighborhoodFilter = selectedMunicipality
+    const neighborhoodFilter: FilterSpecification = selectedMunicipality
       ? [
           "all",
           ["==", ["get", "level"], 10],
@@ -1970,7 +1692,9 @@ fitDamascusBounds(map, 0);
       adminFeatures.filter(f => f.properties.level === 8),
       municipalities,
       adminFeatures.filter(({ properties: p }) =>
-        p.level === 10 && ((!selectedMunicipality && !activeAdminSector) || municipalityIds.has(p.parent_id))
+        p.level === 10 &&
+  ((!selectedMunicipality && !activeAdminSector) ||
+    (p.parent_id !== undefined && municipalityIds.has(p.parent_id)))
       ),
     ];
     let previousLevel: number | undefined;
@@ -2001,9 +1725,17 @@ fitDamascusBounds(map, 0);
           applyBatch = () => {
             mask ??= labelAreaMask(areas);
             for (const layer of pending.splice(0, 3)) {
-              map.setLayoutProperty(layer.id, "text-field", ["case", mask, "", layer.layout!["text-field"]]);
-              maskedLabels.current.add(layer.id);
-            }
+  const originalTextField = layer.layout?.["text-field"];
+  if (originalTextField === undefined) continue;
+  map.setLayoutProperty(
+    layer.id,
+    "text-field",
+    ["case", mask, "", originalTextField] as unknown as NonNullable<
+      SymbolLayerSpecification["layout"]
+    >["text-field"],
+  );
+  maskedLabels.current.add(layer.id);
+}
             if (pending.length) {
               map.once("idle", applyBatch);
               map.triggerRepaint();
@@ -2038,13 +1770,7 @@ fitDamascusBounds(map, 0);
     selectedPlace,
   ]);
 
-  // عرض مسار الخط المختار بدقة أو مسحه (Option B - Zero Clutter)
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (map) {
-      renderSelectedTransitRoute(map, selectedTransitLine);
-    }
-  }, [selectedTransitLine, renderSelectedTransitRoute]);
+  
 
   // تحديث طبقات الـ POIs عند تغيير التحديد فقط وبدون وميض الخريطة
   useEffect(() => {
@@ -2086,7 +1812,7 @@ fitDamascusBounds(map, 0);
 
   useEffect(() => {
     if (!selectedSubcategory) {
-      setAvailableSectors([]);
+      
       return;
     }
 
@@ -2133,9 +1859,10 @@ fitDamascusBounds(map, 0);
     placeCameraRef.current = null;
     focusedPlaceRef.current = null;
     const map = mapInstanceRef.current;
-    map
-      ?.getSource("places-poi-source")
-      ?.setData({ type: "FeatureCollection", features: [] });
+   getGeoJSONSource(map, "places-poi-source")?.setData({
+   type: "FeatureCollection",
+   features: [],
+});
    fitDamascusBounds(map);
   };
 
@@ -2153,11 +1880,7 @@ fitDamascusBounds(map, 0);
   const handleResetView = () => {
     const map = mapInstanceRef.current;
     if (!map) return;
-    setSelectedStreet(null);
-    if (map.getLayer("selected-street-casing"))
-      map.setLayoutProperty("selected-street-casing", "visibility", "none");
-    if (map.getLayer("selected-street-line"))
-      map.setLayoutProperty("selected-street-line", "visibility", "none");
+    clearSelectedStreet();
    fitDamascusBounds(map, 1200);
   };
 
@@ -2195,84 +1918,14 @@ fitDamascusBounds(map, 0);
         }
       }
     },
-    [clearAdminSelection],
+  [clearAdminSelection, setRoutingDestination],
   );
 
   useEffect(() => {
     handleSelectLandmarkRef.current = handleSelectLandmark;
   }, [handleSelectLandmark]);
 
-  // إبراز مسار الشارع المحدد على الخريطة
-  const handleHighlightStreet = (street: SearchResultItem) => {
-    const map = mapInstanceRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-
-    setSelectedStreet(street);
-    setSelectedPlace(null);
-    setSelectedArea(null);
-
-    const geojsonData = {
-      type: "Feature",
-      properties: { title: street.title },
-      geometry: street.geometry,
-    };
-
-    const source = map.getSource("selected-street-source") as any;
-    if (source) {
-      source.setData(geojsonData);
-    } else {
-      map.addSource("selected-street-source", {
-        type: "geojson",
-        data: geojsonData as any,
-      });
-
-      map.addLayer({
-        id: "selected-street-casing",
-        type: "line",
-        source: "selected-street-source",
-        paint: {
-          "line-color": "#064239",
-          "line-width": 8.0,
-          "line-opacity": 0.85,
-        },
-      });
-
-      map.addLayer({
-        id: "selected-street-line",
-        type: "line",
-        source: "selected-street-source",
-        paint: {
-          "line-color": "#c8a76a",
-          "line-width": 4.5,
-          "line-opacity": 0.95,
-        },
-      });
-    }
-
-    if (map.getLayer("selected-street-casing")) {
-      map.setLayoutProperty("selected-street-casing", "visibility", "visible");
-    }
-    if (map.getLayer("selected-street-line")) {
-      map.setLayoutProperty("selected-street-line", "visibility", "visible");
-    }
-
-    if (street.bbox && Array.isArray(street.bbox) && street.bbox.length === 4) {
-      const [minX, minY, maxX, maxY] = street.bbox;
-      map.fitBounds(
-        [
-          [minX, minY],
-          [maxX, maxY],
-        ],
-        {
-          padding: { top: 90, bottom: 90, left: 60, right: 60 },
-          maxZoom: 16.5,
-          duration: 1400,
-        },
-      );
-    } else if (street.coordinates) {
-      map.flyTo({ center: street.coordinates, zoom: 16.5, duration: 1200 });
-    }
-  };
+ 
 
   // التفاعل مع اختيار عنصر من شريط البحث
   const handleSelectSearchResult = async (item: SearchResultItem) => {
@@ -2280,6 +1933,8 @@ fitDamascusBounds(map, 0);
     if (!map) return;
 
     if (item.type === "street") {
+      setSelectedPlace(null);
+      setSelectedArea(null);
       handleHighlightStreet(item);
       return;
     }
@@ -2298,7 +1953,7 @@ fitDamascusBounds(map, 0);
           (f) => Number(f.properties?.id) === Number(item.id),
         ) ||
         adminGeoJsonRef.current?.features?.find(
-          (f: any) => Number(f.properties?.id) === Number(item.id),
+          (f) => Number(f.properties?.id) === Number(item.id),
         );
       const props: AdminAreaProperties = feat?.properties || {
         id: item.id,
@@ -2323,7 +1978,7 @@ fitDamascusBounds(map, 0);
           (f) => Number(f.properties?.id) === Number(item.id),
         ) ||
         adminGeoJsonRef.current?.features?.find(
-          (f: any) => Number(f.properties?.id) === Number(item.id),
+          (f) => Number(f.properties?.id) === Number(item.id),
         );
       const parentId = feat?.properties?.parent_id;
       const parentMun = parentId
@@ -2390,304 +2045,6 @@ fitDamascusBounds(map, 0);
     }
   };
 
-  // تطبيق مسار التوجيه الجغرافي على الخريطة (Step 5)
-  const handleApplyRouteGeoJSON = (geojson: any, result?: RouteResult) => {
-    const map = mapInstanceRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-    // إزالة الإطارات البيضاء القديمة للمسارات نهائياً
-[
-  "routing-path-casing",
-  "routing-walk-casing",
-  "routing-bus-casing",
-].forEach((id) => {
-  if (map.getLayer(id)) {
-    map.removeLayer(id);
-  }
-});
-    const routeData = result?.route_legs?.length
-      ? {
-          type: "FeatureCollection",
-          features: result.route_legs.map((leg) => leg.geojson),
-        }
-      : geojson;
-
-    const source = map.getSource("routing-path-source");
-    if (source) {
-      source.setData(routeData);
-    } else {
-      map.addSource("routing-path-source", {
-        type: "geojson",
-        data: routeData,
-      });
-
-      // هوية دمشق: إطار أبيض خارجي، لمسة ذهبية، وخط أخضر داكن للسيارة.
-      // يشمل الخط العادي وخطوط السيارة ذات leg_type=car.
-      const carFilter = [
-        "any",
-        ["==", ["get", "leg_type"], "car"],
-        [
-          "all",
-          ["!", ["has", "leg_type"]],
-          ["!=", ["get", "mode"], "walk"],
-          ["!=", ["get", "mode"], "transit"],
-        ],
-      ];
-      const walkFilter = [
-        "any",
-        ["==", ["get", "leg_type"], "walk"],
-        ["==", ["get", "leg_type"], "connector"],
-        ["all", ["!", ["has", "leg_type"]], ["==", ["get", "mode"], "walk"]],
-      ];
-      const busFilter = [
-        "any",
-        ["==", ["get", "leg_type"], "bus"],
-        ["all", ["!", ["has", "leg_type"]], ["==", ["get", "mode"], "transit"]],
-      ];
-      const roundedLineLayout = {
-        "line-cap": "round" as const,
-        "line-join": "round" as const,
-      };
-
-      map.addLayer({
-        id: "routing-path-line",
-        type: "line",
-        source: "routing-path-source",
-        filter: carFilter,
-        layout: roundedLineLayout,
-        paint: {
-          "line-color": "#3A6962", // green
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            4.5,
-            14,
-            6.5,
-            17,
-            9,
-          ],
-          "line-opacity": 0.75,
-        },
-      });
-
-      // المشي: أخضر متوسط متقطع، مع حدود بيضاء متقطعة للوضوح.
-      map.addLayer({
-        id: "routing-walk-casing",
-        type: "line",
-        source: "routing-path-source",
-        filter: walkFilter,
-        layout: roundedLineLayout,
-        paint: {
-          "line-color": "#FFFFFF",
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            6,
-            14,
-            8.5,
-            17,
-            11,
-          ],
-          "line-dasharray": [2, 2],
-          "line-opacity": 1,
-        },
-      });
-      map.addLayer({
-        id: "routing-walk-line",
-        type: "line",
-        source: "routing-path-source",
-        filter: walkFilter,
-        layout: roundedLineLayout,
-        paint: {
-          "line-color": "#3A6962", // green-medium
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            3.5,
-            14,
-            5.5,
-            17,
-            8,
-          ],
-          "line-dasharray": [2, 2],
-          "line-opacity": 0.75,
-        },
-      });
-
-      // الباص/السرفيس: ذهبي داكن متصل بحافة بيضاء.
-      map.addLayer({
-        id: "routing-bus-casing",
-        type: "line",
-        source: "routing-path-source",
-        filter: busFilter,
-        layout: roundedLineLayout,
-        paint: {
-          "line-color": "#FFFFFF",
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            9,
-            14,
-            11.5,
-            17,
-            14,
-          ],
-          "line-opacity": 1,
-        },
-      });
-      map.addLayer({
-        id: "routing-bus-line",
-        type: "line",
-        source: "routing-path-source",
-        filter: busFilter,
-        layout: roundedLineLayout,
-        paint: {
-          "line-color": "#B8912E", // gold-accent
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            11,
-            5.5,
-            14,
-            8,
-            17,
-            10.5,
-          ],
-          "line-opacity": 0.78,
-        },
-      });
-    }
-
- [
-  "routing-path-line",
-  "routing-walk-casing",
-  "routing-walk-line",
-  "routing-bus-casing",
-  "routing-bus-line",
-].forEach((id) => {
-  if (map?.getLayer(id)) {
-    map.setLayoutProperty(id, "visibility", "visible");
-  }
-});
-
-    routingMarkersRef.current.forEach((marker) => marker.remove());
-    routingMarkersRef.current = [];
-    const Marker = maplibreglRef.current?.Marker;
-    if (Marker && result?.start && result?.end) {
-      const points: Array<
-        [number[], string, string, "top" | "bottom" | null, string?]
-      > = [
-        [
-          [result.start.longitude, result.start.latitude],
-          "#16a34a",
-          "البداية",
-          null,
-        ],
-        [
-          [result.end.longitude, result.end.latitude],
-          "#dc2626",
-          "الوجهة",
-          null,
-        ],
-      ];
-      if (result.recommended_mode === "transit") {
-        const busLegs = result.route_legs?.filter((leg) => leg.mode === "bus");
-        const stops = busLegs?.length ? busLegs : [result];
-        stops.forEach((leg) => {
-          if (leg.boarding)
-            points.push([
-              leg.boarding,
-              "#D99432",
-              "صعود",
-              "top",
-              leg.line_name,
-            ]);
-          if (leg.alighting)
-            points.push([
-              leg.alighting,
-              "#2684C7",
-              "نزول",
-              "bottom",
-              leg.line_name,
-            ]);
-        });
-      }
-      points.forEach(([coordinates, color, title, side, lineName]) => {
-        const element = document.createElement("div");
-        element.title = lineName ? `${title}: ${lineName}` : title;
-        element.setAttribute("aria-label", element.title);
-        element.textContent = side ? title : "";
-        element.style.cssText = side
-          ? `padding:2px 6px;border-radius:7px;background:${color};color:white;border:1px solid white;font:700 11px/16px sans-serif;white-space:nowrap;box-shadow:0 1px 3px #0005`
-          : `width:16px;height:16px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0008`;
-        routingMarkersRef.current.push(
-          new Marker({
-            element,
-            anchor:
-              side === "top" ? "bottom" : side === "bottom" ? "top" : "center",
-            offset: [0, side === "top" ? -4 : side === "bottom" ? 4 : 0],
-          })
-            .setLngLat(coordinates)
-            .addTo(map),
-        );
-      });
-    }
-
-    // ملاءمة حدود الخريطة مع كامل مسار الرحلة
-    const coords =
-      routeData.type === "FeatureCollection"
-        ? routeData.features.flatMap(
-            (feature: any) => feature.geometry?.coordinates || [],
-          )
-        : routeData.geometry?.coordinates;
-    if (coords?.length) {
-      let minX = 999,
-        minY = 999,
-        maxX = -999,
-        maxY = -999;
-      coords.forEach((pt: [number, number]) => {
-        if (pt[0] < minX) minX = pt[0];
-        if (pt[0] > maxX) maxX = pt[0];
-        if (pt[1] < minY) minY = pt[1];
-        if (pt[1] > maxY) maxY = pt[1];
-      });
-      map.fitBounds(
-        [
-          [minX, minY],
-          [maxX, maxY],
-        ],
-        {
-          padding: { top: 120, bottom: 90, left: 380, right: 90 },
-          duration: 1600,
-        },
-      );
-    }
-  };
-
-  const handleClearRoute = () => {
-    const map = mapInstanceRef.current;
-    [
-      "routing-path-line",
-      "routing-walk-casing",
-      "routing-walk-line",
-      "routing-bus-casing",
-      "routing-bus-line",
-    ].forEach((id) => {
-      if (map?.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
-    });
-    routingMarkersRef.current.forEach((marker) => marker.remove());
-    routingMarkersRef.current = [];
-    setRoutePickMode(null);
-  };
-
   const handleZoomToPlace = (lat: number, lon: number) => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -2738,7 +2095,7 @@ fitDamascusBounds(map, 0);
     if (!adminGeoJsonRef.current) return;
     const cleanName = neighName.replace(/^حي\s*/, "").trim();
     const feat = adminGeoJsonRef.current.features.find(
-      (f: any) =>
+      (f) =>
         f.properties.level === 10 &&
         (f.properties.name_ar === cleanName ||
           f.properties.name_ar.includes(cleanName) ||
@@ -2779,7 +2136,7 @@ fitDamascusBounds(map, 0);
               selectedCategorySlug={selectedCategories[0] || null}
               selectedSubcategorySlug={selectedSubcategory}
               selectedSectorSlug={selectedSector}
-              sectors={availableSectors}
+              sectors={selectedSubcategory ? availableSectors : []}
               onSelectCategory={handleSelectCommandCategory}
               onSelectSubcategory={handleSelectCommandSubcategory}
               onSelectSector={handleSelectCommandSector}
@@ -2889,156 +2246,8 @@ fitDamascusBounds(map, 0);
         </button>
       </div>
 
-      {isThreeDNoticeOpen && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#064239]/20 p-4 backdrop-blur-sm"
-          onClick={closeThreeDNotice}
-          role="presentation"
-        >
-          <div
-            className="relative w-full max-w-sm rounded-3xl border border-white/60 bg-white/35 p-6 text-center shadow-2xl backdrop-blur-xl dark:border-white/20 dark:bg-zinc-900/35"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="three-d-notice-title"
-            dir="rtl"
-          >
-            <button
-              type="button"
-              onClick={closeThreeDNotice}
-              aria-label="إغلاق والعودة إلى العرض ثنائي الأبعاد"
-              title="العودة إلى 2D"
-              className="absolute left-3 top-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#064239] transition-colors hover:bg-white/50 dark:text-white dark:hover:bg-white/10"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/60 bg-white/35 text-[#064239] shadow-lg dark:border-white/20 dark:bg-white/10 dark:text-emerald-300">
-              <Box className="h-6 w-6" />
-            </div>
-            <h2
-              id="three-d-notice-title"
-              className="text-base font-black text-[#064239] dark:text-white"
-            >
-              العرض ثلاثي الأبعاد
-            </h2>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-[#31534d] dark:text-zinc-200">
-              هذه الميزة ستتوفر قريباً.
-            </p>
-            <button
-              type="button"
-              disabled={!THREE_D_VIDEO_URL}
-              onClick={() => {
-                if (THREE_D_VIDEO_URL) {
-                  window.open(
-                    THREE_D_VIDEO_URL,
-                    "_blank",
-                    "noopener,noreferrer",
-                  );
-                }
-              }}
-              className="mt-5 w-full cursor-pointer rounded-2xl border border-white/60 bg-white/45 px-4 py-2.5 text-xs font-black text-[#064239] shadow-lg transition-all hover:bg-white/65 active:scale-95 disabled:cursor-pointer disabled:opacity-50 dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-            >
-              شاهد الفيديو التوضيحي
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* شريط المسار الهرمي الذكي (Smart City Hierarchy Breadcrumb) */}
-      {(activeAdminSector || selectedMunicipality) && showAdminAreas && (
-        <div
-          className="map-header-breadcrumb fixed sm:absolute right-3 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 z-20 flex items-center gap-1.5 px-3.5 py-1.5 bg-[#fdfbf7]/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-2xl shadow-xl border border-[#064239]/20 dark:border-white/10 text-xs font-bold animate-in fade-in slide-in-from-top-2 duration-200"
-          dir="rtl"
-        >
-          <button
-            type="button"
-            onClick={handleResetToAllMunicipalities}
-            className="flex items-center gap-1 text-zinc-500 hover:text-[#064239] dark:hover:text-emerald-400 cursor-pointer transition-colors"
-            title="العودة لعرض كافة قطاعات دمشق"
-          >
-            <Layers className="w-3.5 h-3.5 text-[#064239] dark:text-emerald-400" />
-            <span>قطاعات دمشق</span>
-          </button>
-          <ChevronLeft className="w-3.5 h-3.5 text-zinc-400" />
-          {activeAdminSector && (
-            <button type="button" onClick={() => selectAdminSector(activeAdminSector)}>{activeAdminSector.name_ar}</button>
-          )}
-          {selectedMunicipality && <button
-            type="button"
-            onClick={handleResetToMunicipality}
-            className={`flex items-center gap-1 cursor-pointer transition-colors ${
-              selectedNeighborhood
-                ? "text-zinc-500 hover:text-[#064239] dark:hover:text-emerald-400"
-                : "text-[#064239] dark:text-emerald-400 font-extrabold"
-            }`}
-          >
-            <Landmark className="w-3.5 h-3.5" />
-            <span>{selectedMunicipality.name_ar}</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-[#064239]/10 dark:bg-white/10">
-              {childNeighborhoods.length}
-            </span>
-          </button>}
-          {selectedNeighborhood && (
-            <>
-              <ChevronLeft className="w-3.5 h-3.5 text-zinc-400" />
-              <span className="text-[#c8a76a] dark:text-amber-300 font-extrabold flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                <span>{selectedNeighborhood.name_ar}</span>
-              </span>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={handleResetToAllMunicipalities}
-            className="mr-2 pr-2 border-r border-black/10 dark:border-white/10 text-[11px] font-extrabold text-rose-600 hover:text-rose-700 cursor-pointer"
-            title="إلغاء التحديد وعرض دمشق كاملة"
-          >
-            إلغاء
-          </button>
-        </div>
-      )}
-
-      {/* شارة التحويم التفاعلية الدقيقة المتناسقة مع الهوية البصرية فوق مؤشر الفأرة مباشرة */}
-      {hoveredAdminArea &&
-        showAdminAreas &&
-        !selectedCategories.length &&
-        !selectedNeighborhood && (
-          <div
-            className="pointer-events-none absolute z-30 select-none animate-in fade-in duration-100"
-            style={
-              hoveredAdminArea.point
-                ? {
-                    left: hoveredAdminArea.point.x,
-                    top: hoveredAdminArea.point.y,
-                    transform: "translate(-50%, -100%) translateY(-14px)",
-                  }
-                : {
-                    left: "50%",
-                    bottom: "24px",
-                    transform: "translateX(-50%)",
-                  }
-            }
-            dir="rtl"
-          >
-            <div className="flex flex-col items-center justify-center px-4 py-2 bg-[#fdfbf7]/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-2xl shadow-xl border border-[#064239]/20 dark:border-white/10 text-center min-w-32 whitespace-nowrap">
-              <span className="font-bold text-xs text-[#064239] dark:text-emerald-300">
-                {hoveredAdminArea.name_ar}
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="text-[10px] font-bold text-[#c8a76a]">
-                  {hoveredAdminArea.level === 9 ? "بلدية رسمية" : "حي سكني"}
-                </span>
-                {hoveredAdminArea.neighborhoods_count !== undefined && (
-                  <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono">
-                    • {hoveredAdminArea.neighborhoods_count} أحياء
-                  </span>
-                )}
-              </div>
-            </div>
-            {/* مؤشر السهم الأنيق */}
-            <div className="w-2.5 h-2.5 bg-[#fdfbf7]/95 dark:bg-zinc-900/95 border-b border-r border-[#064239]/20 dark:border-white/10 transform rotate-45 mx-auto -mt-1.5 shadow-2xs" />
-          </div>
-        )}
+      
+          
 
       {/* 4. عناصر التحكم العائمة السفلية (المواصلات العامة والطبقات) في مكدس متناسق */}
       <div
@@ -3138,6 +2347,7 @@ fitDamascusBounds(map, 0);
 
       {/* 6. بطاقة تفاصيل المكان (Market Card Drawer) */}
       <PlaceDetailDrawer
+        key={selectedPlace?.id}
         place={selectedPlace}
         onClose={closePlace}
         onStartRouting={(dest) => {
@@ -3168,63 +2378,23 @@ fitDamascusBounds(map, 0);
         onSelectLine={setSelectedTransitLine}
         onSelectStop={handleSelectTransitStop}
       />
-
-      {/* 9. بطاقة الشارع المختار (Floating Street Banner) */}
-      {selectedStreet && (
-        <div
-          className="pointer-events-auto fixed bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-md w-[calc(100%-2rem)] sm:w-auto bg-[#fdfbf7]/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-2xl shadow-2xl border border-[#c8a76a]/40 p-3.5 sm:p-4 animate-in fade-in slide-in-from-bottom-4 duration-200 translate-y-3"
-          dir="rtl"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#064239] text-[#c8a76a] flex items-center justify-center shrink-0 shadow-md">
-                <Route className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#064239] dark:text-zinc-100 truncate">
-                    {selectedStreet.title}
-                  </h3>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-500/25">
-                    شارع
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium mt-0.5 truncate">
-                  {selectedStreet.subtitle}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedStreet(null);
-                  const map = mapInstanceRef.current;
-                  if (map) {
-                    if (map.getLayer("selected-street-casing"))
-                      map.setLayoutProperty(
-                        "selected-street-casing",
-                        "visibility",
-                        "none",
-                      );
-                    if (map.getLayer("selected-street-line"))
-                      map.setLayoutProperty(
-                        "selected-street-line",
-                        "visibility",
-                        "none",
-                      );
-                  }
-                }}
-                className="w-8 h-8 rounded-xl bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 text-zinc-500 dark:text-zinc-300 flex items-center justify-center cursor-pointer transition-colors"
-                aria-label="إغلاق بطاقة الشارع"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+<MapOverlays
+        isThreeDNoticeOpen={isThreeDNoticeOpen}
+        onCloseThreeDNotice={closeThreeDNotice}
+        showAdminAreas={showAdminAreas}
+        hasSelectedCategories={selectedCategories.length > 0}
+        activeAdminSector={activeAdminSector}
+        selectedMunicipality={selectedMunicipality}
+        selectedNeighborhood={selectedNeighborhood}
+        childNeighborhoodsCount={childNeighborhoods.length}
+        hoveredAdminArea={hoveredAdminArea}
+        selectedStreet={selectedStreet}
+        onResetToAllMunicipalities={handleResetToAllMunicipalities}
+        onSelectAdminSector={selectAdminSector}
+        onResetToMunicipality={handleResetToMunicipality}
+        onCloseStreet={clearSelectedStreet}
+      />
+     
     </div>
   );
 }

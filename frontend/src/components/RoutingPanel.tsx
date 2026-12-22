@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect,useRef } from "react";
 import {
   Navigation,
   X,
@@ -31,7 +31,7 @@ interface RoutingPanelProps {
     title: string;
   } | null;
   onClose: () => void;
-  onApplyRouteGeoJSON: (geojson: any, result?: RouteResult) => void;
+  onApplyRouteGeoJSON: (geojson: RouteResult["route_geojson"], result?: RouteResult) => void;
   onClearRoute: () => void;
 }
 
@@ -56,7 +56,19 @@ export default function RoutingPanel({
     null,
   );
   const [error, setError] = useState("");
+const callbacksRef = useRef({
+  getCurrentLocation,
+  onApplyRouteGeoJSON,
+  onClearRoute,
+});
 
+useEffect(() => {
+  callbacksRef.current = {
+    getCurrentLocation,
+    onApplyRouteGeoJSON,
+    onClearRoute,
+  };
+});
   useEffect(() => {
     if (!destination) return;
 
@@ -66,10 +78,10 @@ export default function RoutingPanel({
     const fetchRoute = async () => {
       setRouteResult(null);
       setError("");
-      onClearRoute();
+      callbacksRef.current.onClearRoute();
       setLoading(true);
       try {
-        const current = await getCurrentLocation();
+        const current = await callbacksRef.current.getCurrentLocation();
         if (!isMounted) return;
         const origin = {
           lat: current.lat,
@@ -90,7 +102,7 @@ export default function RoutingPanel({
               ? data
               : null,
           );
-          onApplyRouteGeoJSON(data.route_geojson, data);
+          callbacksRef.current.onApplyRouteGeoJSON(data.route_geojson, data);
         }
       } catch (err) {
         if (isMounted && (err as Error).name !== "AbortError")

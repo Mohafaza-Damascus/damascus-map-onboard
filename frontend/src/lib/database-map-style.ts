@@ -1,7 +1,7 @@
 import type { StyleSpecification } from 'maplibre-gl';
 
 // Keep the complete basemap road network; use database geometry only to position labels.
-export function useDatabaseMapData(style: StyleSpecification, apiBaseUrl: string): StyleSpecification {
+export function applyDatabaseMapData(style: StyleSpecification, apiBaseUrl: string): StyleSpecification {
   return {
     ...style,
     sources: {
