@@ -318,6 +318,7 @@ public function metadata(): array
         ->all();
 
     $adminAreas = AdminArea::query()
+        ->where('level', 10)
         ->select('id', 'name_ar')
         ->get()
         ->toArray();
