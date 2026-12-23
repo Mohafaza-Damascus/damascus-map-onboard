@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
-import type { TransitLine, TransitStop } from "@/components/TransitDrawer";
-import { loadTransitLines } from "@/lib/map-data-api";
+import type { TransitLine, TransitStop } from "@/components/transit/TransitDrawer";
+import { loadTransitLines } from "@/services/map-data-api";
 import {
   createStopMarkerElement,
   createTerminalMarkerElement,
   getGeoJSONSource,
-} from "@/lib/map-helpers";
+} from "@/lib/map/map-helpers";
 
 interface UseTransitLayerOptions {
   mapInstanceRef: React.MutableRefObject<MapLibreMap | null>;

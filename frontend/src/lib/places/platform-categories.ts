@@ -1,4 +1,4 @@
-import type { CategoryInfo } from '../components/LayersPanel';
+import type { CategoryInfo } from '@/components/map/LayersPanel';
 
 export const PLATFORM_CATEGORIES: CategoryInfo[] = [
   ['damascus-governorate', 'مباني محافظة دمشق', 'Damascus Governorate Buildings', 'landmark'],

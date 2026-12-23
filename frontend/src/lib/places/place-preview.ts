@@ -1,4 +1,4 @@
-import type { PlaceDetailData } from '../components/PlaceDetailDrawer';
+import type { PlaceDetailData } from '@/components/places/PlaceDetailDrawer';
 
 // Show the map's own data immediately, even if the detail API is unavailable.
 export function createPlacePreview(

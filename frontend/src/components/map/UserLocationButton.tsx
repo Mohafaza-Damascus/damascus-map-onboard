@@ -1,7 +1,7 @@
 'use client';
 
 import { LocateFixed, Loader2 } from 'lucide-react';
-import type { LocationStatus } from './useUserLocation';
+import type { LocationStatus } from '@/hooks/useUserLocation';
 
 export default function UserLocationButton({ status, message, onLocate }: {
   status: LocationStatus;

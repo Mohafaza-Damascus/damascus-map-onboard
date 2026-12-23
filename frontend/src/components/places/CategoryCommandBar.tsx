@@ -16,7 +16,7 @@ import {
   Moon,
   Trees,
 } from "lucide-react";
-import { CategoryInfo, SubcategoryInfo } from "./LayersPanel";
+import { CategoryInfo, SubcategoryInfo } from "@/components/map/LayersPanel";
 
 interface CategoryCommandBarProps {
   categories: CategoryInfo[];

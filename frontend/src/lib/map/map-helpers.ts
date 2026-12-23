@@ -3,7 +3,7 @@ import type {
   GeoJSONSource,
   Map as MapLibreMap,
 } from "maplibre-gl";
-import type { CategoryInfo } from "@/components/LayersPanel";
+import type { CategoryInfo } from "@/components/map/LayersPanel";
 
 export const COLOR_MODE_KEY = "damasguide-color-mode";
 export const COLOR_MODE_EVENT = "damasguide-color-mode-change";

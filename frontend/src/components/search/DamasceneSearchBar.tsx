@@ -21,43 +21,16 @@ import {
   Moon
 
 } from 'lucide-react';
-import { getApiBaseUrl } from '@/lib/api-config';
-import type { Geometry } from 'geojson';
+import {
+  fetchSearchResults,
+  type SearchCountsData,
+  type SearchGroupedData,
+  type SearchItemType,
+  type SearchResultItem,
+} from '@/services/search-api';
+import { getHighlightMatchParts } from '@/lib/search/arabic-highlight';
 
-export type SearchItemType = 'place' | 'area' | 'municipality' | 'neighborhood' | 'street' | 'bus';
-
-export interface SearchResultItem {
-  type: SearchItemType;
-  id: number;
-  title: string;
-  subtitle: string;
-  icon?: string;
-  coordinates: [number, number];
-  category_slug?: string;
-  level?: number;
-  code?: string;
-  boundary?: unknown;
-  bbox?: [number, number, number, number];
-  geometry?: Geometry;
-  highway_type?: string;
-}
-
-interface SearchGroupedData {
-  municipalities?: SearchResultItem[];
-  neighborhoods?: SearchResultItem[];
-  streets?: SearchResultItem[];
-  places?: SearchResultItem[];
-  buses?: SearchResultItem[];
-}
-
-interface SearchCountsData {
-  all?: number;
-  municipalities?: number;
-  neighborhoods?: number;
-  streets?: number;
-  places?: number;
-  buses?: number;
-}
+export type { SearchItemType, SearchResultItem };
 
 interface SearchBarProps {
   onSelectResult: (item: SearchResultItem) => void;
@@ -67,69 +40,14 @@ interface SearchBarProps {
 
 type FilterTabKey = 'all' | 'admin' | 'streets' | 'places' | 'buses';
 
-const DUAL_JOINING_ARABIC = new Set([
-  'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'ي', 'ئ', 'ـ'
-]);
-
-const RIGHT_JOINING_ARABIC = new Set([
-  'ا', 'أ', 'إ', 'آ', 'ٱ', 'د', 'ذ', 'ر', 'ز', 'و', 'ؤ', 'ى'
-]);
-
-function isArabicConnectingPair(c1: string, c2: string): boolean {
-  if (!c1 || !c2) return false;
-  const c1ConnectsForward = DUAL_JOINING_ARABIC.has(c1);
-  const c2ConnectsBackward = DUAL_JOINING_ARABIC.has(c2) || RIGHT_JOINING_ARABIC.has(c2);
-  return c1ConnectsForward && c2ConnectsBackward;
-}
-
-function normalizeForMatch(s: string): string {
-  return s
-    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '') // إزالة محارف bidi الخفية
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')               // إزالة التشكيل والتطويل
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)) // توحيد الأرقام العربية -> 0-9
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
-}
-
 /**
  * دالة ذكية آمنة لإبراز الكلمات دون كسر اتصال الحروف العربية المتصلة (Ligature-Safe Highlighter)
  */
 function renderHighlightedText(text: string, query: string) {
-  if (!text || !query.trim()) return text;
+  const parts = getHighlightMatchParts(text, query);
+  if (!parts) return text;
 
-  const normText = normalizeForMatch(text);
-  const normQ = normalizeForMatch(query.trim());
-
-  let index = normText.indexOf(normQ);
-  let matchLen = normQ.length;
-
-  if (index === -1) {
-    const noSpaceQ = normQ.replace(/\s+/g, '');
-    const noSpaceText = normText.replace(/\s+/g, '');
-    const nsIdx = noSpaceText.indexOf(noSpaceQ);
-    if (nsIdx !== -1) {
-      index = 0;
-      matchLen = text.length;
-    }
-  }
-
-  if (index === -1) return text;
-
-  const matchStart = index;
-  const matchEnd = Math.min(text.length, index + matchLen);
-
-  const before = text.substring(0, matchStart);
-  const match = text.substring(matchStart, matchEnd);
-  const after = text.substring(matchEnd);
-
-  const connectsLeft = matchStart > 0 && isArabicConnectingPair(text[matchStart - 1], text[matchStart]);
-  const connectsRight = matchEnd < text.length && isArabicConnectingPair(text[matchEnd - 1], text[matchEnd]);
-  const isMidWord = connectsLeft || connectsRight;
-
+  const { before, match, after, connectsLeft, connectsRight, isMidWord } = parts;
   return (
     <>
       {before}
@@ -148,7 +66,6 @@ function renderHighlightedText(text: string, query: string) {
     </>
   );
 }
-
 export default function DamasceneSearchBar({ 
   onSelectResult,
   placeholder,
@@ -205,15 +122,15 @@ const handleQueryChange = (nextQuery: string) => {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const catQuery = activeCategorySlug ? `&category=${encodeURIComponent(activeCategorySlug)}` : '';
-        const res = await fetch(`${getApiBaseUrl()}/search/?q=${encodeURIComponent(trimmed)}${catQuery}`, {
-          signal: controller.signal
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setResults(data.results || []);
-          setGrouped(data.grouped || {});
-          setCounts(data.counts || { all: (data.results || []).length });
+        const data = await fetchSearchResults(
+          trimmed,
+          activeCategorySlug,
+          controller.signal,
+        );
+        if (data) {
+          setResults(data.results);
+          setGrouped(data.grouped);
+          setCounts(data.counts);
           setSelectedIndex(-1);
           setIsOpen(true);
         }
@@ -428,7 +345,7 @@ return (
       )}
     </div>
   </div>
-)}
+ )}
 
     {/* قائمة النتائج المنسدلة */}
     {isSearchOpen && isOpen && results.length > 0 && (
@@ -504,7 +421,7 @@ return (
 
     {/* حالة عدم وجود نتائج */}
     
-{isSearchOpen &&
+ {isSearchOpen &&
   isOpen &&
   query.trim().length >= 2 &&
   results.length === 0 &&
@@ -532,6 +449,6 @@ return (
   )}
 
   </div>
-);
+ );
 
 }

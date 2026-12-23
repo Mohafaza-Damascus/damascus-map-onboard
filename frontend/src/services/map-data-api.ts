@@ -1,7 +1,7 @@
-import { getApiBaseUrl, getAssetUrl } from "./api-config";
-import type { AdminAreaProperties } from "@/components/AdminAreaCard";
-import type { TransitLine } from "@/components/TransitDrawer";
-import type { mergePlatformCategories } from "./platform-categories";
+import { getApiBaseUrl, getAssetUrl } from "@/services/api-config";
+import type { AdminAreaProperties } from "@/components/places/AdminAreaCard";
+import type { TransitLine } from "@/components/transit/TransitDrawer";
+import type { mergePlatformCategories } from "@/lib/places/platform-categories";
 
 export type AdminAreasGeoJSON = GeoJSON.FeatureCollection<
   GeoJSON.Polygon | GeoJSON.MultiPolygon,

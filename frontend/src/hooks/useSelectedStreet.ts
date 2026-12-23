@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { SearchResultItem } from "@/components/DamasceneSearchBar";
-import { getGeoJSONSource } from "@/lib/map-helpers";
+import type { SearchResultItem } from "@/components/search/DamasceneSearchBar";
+import { getGeoJSONSource } from "@/lib/map/map-helpers";
 
 interface UseSelectedStreetOptions {
   mapInstanceRef: React.MutableRefObject<MapLibreMap | null>;

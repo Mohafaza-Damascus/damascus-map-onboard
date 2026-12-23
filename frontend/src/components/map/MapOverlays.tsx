@@ -1,9 +1,9 @@
 "use client";
 
 import { Box, ChevronLeft, Landmark, Layers, MapPin, Route, X } from "lucide-react";
-import type { AdminAreaProperties } from "./AdminAreaCard";
-import type { SearchResultItem } from "./DamasceneSearchBar";
-import { THREE_D_VIDEO_URL } from "@/lib/map-helpers";
+import type { AdminAreaProperties } from "@/components/places/AdminAreaCard";
+import type { SearchResultItem } from "@/components/search/DamasceneSearchBar";
+import { THREE_D_VIDEO_URL } from "@/lib/map/map-helpers";
 
 export interface HoveredAdminArea {
   name_ar: string;

@@ -12,14 +12,14 @@ import {
   Loader2,
   Route,
 } from "lucide-react";
-import { getApiBaseUrl } from "@/lib/api-config";
+import { getApiBaseUrl } from "@/services/api-config";
 
 import {
   fetchRoutingResult,
   type RouteResult,
   type RoutingMode,
-} from "@/lib/routing-api";
-import type { LocationStatus, UserLocation } from "./useUserLocation";
+} from "@/services/routing-api";
+import type { LocationStatus, UserLocation } from "@/hooks/useUserLocation";
 
 interface RoutingPanelProps {
   locationStatus: LocationStatus;

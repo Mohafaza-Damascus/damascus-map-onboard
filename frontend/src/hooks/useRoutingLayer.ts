@@ -4,8 +4,8 @@ import type {
   Map as MapLibreMap,
   Marker,
 } from "maplibre-gl";
-import type { RouteResult } from "@/lib/routing-api";
-import { extractRouteCoordinates, getGeoJSONSource } from "@/lib/map-helpers";
+import type { RouteResult } from "@/services/routing-api";
+import { extractRouteCoordinates, getGeoJSONSource } from "@/lib/map/map-helpers";
 
 export interface RoutingDestination {
   lat: number;
