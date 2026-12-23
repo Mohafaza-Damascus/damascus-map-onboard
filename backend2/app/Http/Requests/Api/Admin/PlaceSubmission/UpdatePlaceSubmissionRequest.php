@@ -43,8 +43,8 @@ class UpdatePlaceSubmissionRequest extends FormRequest
 
         return [
             'title_ar' => ['sometimes', 'required', 'string', 'max:255'],
-            'title_en' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'description' => ['sometimes', 'nullable', 'string'],
+            'title_en' => ['nullable','string', 'max:255'],
+            'description' => ['nullable', 'string'],
 
             'sub_category_id' => [
                 'sometimes',
@@ -54,14 +54,13 @@ class UpdatePlaceSubmissionRequest extends FormRequest
             ],
 
             'admin_area_id' => [
-                'sometimes',
                 'nullable',
                 'integer',
                 'exists:admin_areas,id',
             ],
 
             'sector' => [
-                'sometimes',
+                'nullable',
                 'string',
                 'in:Public,private,joint',
             ],
@@ -81,59 +80,52 @@ class UpdatePlaceSubmissionRequest extends FormRequest
             ],
 
             'location_text' => [
-                'sometimes',
+                'nullable',
                 'string',
                 'max:255',
             ],
 
             'opening_hours' => [
-                'sometimes',
+                'nullable',
                 'array',
             ],
 
             'communication_info' => [
-                'sometimes',
+                'nullable',
                 'array',
             ],
 
             'communication_info.*.type' => [
-                'required',
                 'string',
                 'max:50',
             ],
 
             'communication_info.*.value' => [
-                'required',
                 'string',
                 'max:200',
             ],
 
             'media' => [
-                'sometimes',
                 'array',
             ],
 
             'media.*.file_url' => [
-                'required',
                 'url',
                 'max:500',
             ],
 
             'media.*.media_type' => [
-                'sometimes',
                 'string',
                 'max:20',
             ],
 
             'media.*.caption' => [
-    'sometimes',
     'nullable',
     'string',
     'max:255',
 ],
 
             'media.*.is_cover' => [
-                'sometimes',
                 'boolean',
             ],
         ];

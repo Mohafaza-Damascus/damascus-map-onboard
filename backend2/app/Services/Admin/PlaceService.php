@@ -103,6 +103,8 @@ class PlaceService
             $data['is_verified'] ??= false;
             $data['title_en'] = $data['title_en'] ?? '';
             $data['description'] = $data['description'] ?? '';
+            $data['sector'] = $data['sector'] ?? '';
+            $data['location_text'] = $data['location_text'] ?? '';
 
             $place = Place::create($data);
 
@@ -139,6 +141,13 @@ public function update(int $placeId, array $data): Place
 
         if (array_key_exists('description', $data)) {
             $data['description'] = $data['description'] ?? '';
+        }
+
+        if (array_key_exists('sector', $data)) {
+            $data['sector'] = $data['sector'] ?? '';
+        }
+        if (array_key_exists('location_text', $data)) {
+            $data['location_text'] = $data['location_text'] ?? '';
         }
 
         if ($data !== []) {
