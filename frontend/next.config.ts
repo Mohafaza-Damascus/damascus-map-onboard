@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "path/win32";
 
 // بتنقرأ وقت الـ build، فأي تغيير عليها بيحتاج Redeploy.
 const backend = (process.env.BACKEND_ORIGIN || "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -25,6 +26,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
+    root: path.resolve("."),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

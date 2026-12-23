@@ -94,9 +94,11 @@ const getColorModeSnapshot = () =>
   const mapInstanceRef = useRef<MapLibreMap | null>(null);
   const basemapLabels = useRef<SymbolLayerSpecification[]>([]);
   const maskedLabels = useRef(new Set<string>());
- 
-  const poiRequestRef = useRef<AbortController | null>(null);
- 
+  const poiDataRef = useRef<PoiGeoJSON>({
+    type: "FeatureCollection",
+    features: [],
+  });
+ const poiRequestRef = useRef<AbortController | null>(null);
   const clearPoiHoverRef = useRef(() => {});
   const [loading, setLoading] = useState(true);
   const [mapInstance, setMapInstance] =
@@ -203,15 +205,21 @@ const { selectedStreet, handleHighlightStreet, clearSelectedStreet } =
     setSelectedArea(null);
     setHoveredAdminArea(null);
   }, []);
-
-  // استخراج قائمة الأحياء التابعة للبلدية المختارة
+// استخراج قائمة الأحياء التابعة للبلدية المختارة
   const childNeighborhoods = useMemo(() => {
     if (!selectedMunicipality || adminFeatures.length === 0) return [];
     return getChildNeighborhoods(adminFeatures, selectedMunicipality.id).map(
       (f) => f.properties,
     );
   }, [selectedMunicipality, adminFeatures]);
-
+  // استخراج قائمة الأحياء التابعة للبلدية المختارة
+const adminFeaturesById = useMemo(() => {
+    const map = new Map<number, AdminFeature>();
+    for (const f of adminFeatures) {
+      map.set(Number(f.properties?.id), f);
+    }
+    return map;
+  }, [adminFeatures]);
   // تحميل الحدود الإدارية من قاعدة البيانات عبر API للخريطة وقوائم الأحياء
   useEffect(() => {
   let active = true;
@@ -323,7 +331,7 @@ const { selectedStreet, handleHighlightStreet, clearSelectedStreet } =
 
      const source = getGeoJSONSource(map, "places-poi-source");
       if (source) {
-        const currentData = source._data;
+        const currentData = poiDataRef.current;
         if (isFeatureCollection(currentData)) {
           const exists = currentData.features.some(
             (f) => Number(f.properties?.id) === Number(selectedPlace.id),
@@ -348,8 +356,7 @@ const { selectedStreet, handleHighlightStreet, clearSelectedStreet } =
                   f.properties?.poi_pin !== pinId,
               ))
           ) {
-            const newFeature: GeoJSON.Feature = {
-              type: "Feature",
+               const newFeature: PoiGeoJSON["features"][number] = {              type: "Feature",
               id: selectedPlace.id,
               geometry: {
                 type: "Point",
@@ -371,9 +378,9 @@ const { selectedStreet, handleHighlightStreet, clearSelectedStreet } =
                 )
                   return;
                 const latestSource = getGeoJSONSource(map, "places-poi-source");
-                const latest = latestSource?._data;
+                const latest = poiDataRef.current;
                 if (!latestSource || !isFeatureCollection(latest)) return;
-                latestSource.setData({
+                const nextData: PoiGeoJSON = {
                   type: "FeatureCollection",
                   features: [
                     newFeature,
@@ -383,7 +390,9 @@ const { selectedStreet, handleHighlightStreet, clearSelectedStreet } =
                         Number(selectedPlace.id),
                     ),
                   ],
-                });
+                };
+                poiDataRef.current = nextData;
+                latestSource.setData(nextData);
               })
               .catch((error) =>
                 console.warn("Could not render place marker icon:", error),
@@ -638,7 +647,9 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
     if (!catSlugs.length) {
         if (!selectedPlaceRef.current) {
           clearPoiHoverRef.current();
-          source?.setData({ type: "FeatureCollection", features: [] });
+          const emptyData: PoiGeoJSON = { type: "FeatureCollection", features: [] };
+          poiDataRef.current = emptyData;
+          source?.setData(emptyData);
         }
         return;
       }
@@ -690,6 +701,7 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
               ),
             },
           }));
+          poiDataRef.current = geojson;
           source.setData(geojson);
          if (selectedPlaceRef.current) {
             setPoiFilter(map, [
@@ -743,14 +755,14 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
   const selectAdminSector = useCallback((sector: AdminAreaProperties) => {
     const map = mapInstanceRef.current;
 
-    const feature = adminGeoJsonRef.current?.features.find((f) => f.properties.id === sector.id);
+    const feature = adminFeaturesById.get(Number(sector.id));
     const bounds = feature && getFeatureBounds(feature);
     if (!map || !bounds) return;
     clearAdminSelection();
     setActiveAdminSector(sector);
     const camera = map.cameraForBounds(bounds, { padding: 40, maxZoom: 12.8 });
     if (camera) map.easeTo({ ...camera, zoom: Math.max(12, camera.zoom ??12), duration: 800 });
-  }, [clearAdminSelection]);
+  }, [clearAdminSelection,adminFeaturesById]);
 
   // اختيار بلدية معينة (Level 9): عزل حدودها، إظهار أحيائها التابعة، والتقريب الذكي عليها
   const handleSelectMunicipality = useCallback(
@@ -790,11 +802,7 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
       setSelectedPlace(null);
       setRoutingDestination(null);
 
-      const feat =
-        feature ||
-        adminGeoJsonRef.current?.features?.find(
-          (f) => Number(f.properties?.id) === Number(props.id),
-        );
+      const feat = feature || adminFeaturesById.get(Number(props.id));
       if (feat) {
         const bounds = getFeatureBounds(feat);
         if (bounds) {
@@ -810,7 +818,7 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
         }
       }
     },
-    [setRoutingDestination],
+    [setRoutingDestination,adminFeaturesById],
   );
 
   // اختيار حي وتقريبه ضمن مجال ظهور حدود الأحياء.
@@ -836,13 +844,7 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
       // تعيين البلدية الحاضنة تلقائياً عند النقر المباشر على أي حي
       const parentId = props.parent_id;
       if (parentId) {
-        const parentMun =
-          adminFeatures.find(
-            (f) => Number(f.properties?.id) === Number(parentId),
-          ) ||
-          adminGeoJsonRef.current?.features?.find(
-            (f) => Number(f.properties?.id) === Number(parentId),
-          );
+       const parentMun = adminFeaturesById.get(Number(parentId));
         if (parentMun) {
           setSelectedMunicipality(parentMun.properties);
           selectedMunIdRef.current = parentMun.properties.id;
@@ -854,11 +856,7 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
       setSelectedPlace(null);
       setRoutingDestination(null);
 
-      const feat =
-        feature ||
-        adminGeoJsonRef.current?.features?.find(
-          (f) => Number(f.properties?.id) === Number(props.id),
-        );
+     const feat = feature || adminFeaturesById.get(Number(props.id));
       if (feat) {
         const bounds = getFeatureBounds(feat);
         if (bounds) {
@@ -874,7 +872,7 @@ const handlePoiClick = async (e: MapLayerMouseEvent) => {
         }
       }
     },
-    [adminFeatures, setRoutingDestination],
+    [adminFeaturesById, setRoutingDestination],
   );
 
   const handleResetToMunicipality = useCallback(() => {
@@ -1106,15 +1104,15 @@ const mapHandlersRef = useRef<{
               "line-color": [
                 "case",
                 ["boolean", ["feature-state", "hover"], false],
-                "#dfb76c", // إطار ذهبي مشرق متوهج عند التحويم
+                "#dfb76c", 
                 ["boolean", ["feature-state", "selected"], false],
                 "#c8a76a",
-                "#064239", // اللون الأساسي السيادي لإطار البلديات
+                "#064239",
               ],
               "line-width": [
                 "case",
                 ["boolean", ["feature-state", "hover"], false],
-                3.5, // سماكة واضحة تبرز البلدية المختارة
+                3.5,
                 ["boolean", ["feature-state", "selected"], false],
                 2.8,
                 2.0,
@@ -1199,15 +1197,15 @@ const mapHandlersRef = useRef<{
               "fill-color": [
                 "case",
                 ["boolean", ["feature-state", "selected"], false],
-                "#c8a76a", // صبغة ذهبية دمشقية متناسقة للمنطقة المختارة
+                "#c8a76a", 
                 ["boolean", ["feature-state", "hover"], false],
-                "#c8a76a", // تحويم ذهبي مشرق
-                "#064239", // أخضر سيادي متناسق
+                "#c8a76a", 
+                "#064239", 
               ],
               "fill-opacity": [
                 "case",
                 ["boolean", ["feature-state", "selected"], false],
-                0.15, // صبغة متناسقة وأنيقة تبرز كامل مضلع الحي بوضوح تام دون حجب الشوارع
+                0.15, 
                 ["boolean", ["feature-state", "hover"], false],
                 0.28,
                 0.1,
@@ -1229,8 +1227,8 @@ const mapHandlersRef = useRef<{
               "line-color": [
                 "case",
                 ["boolean", ["feature-state", "hover"], false],
-                "#dfb76c", // إطار ذهبي مضيء
-                "#064239", // إطار أخضر سيادي متناسق
+                "#dfb76c", 
+                "#064239",
               ],
               "line-width": [
                 "case",
@@ -1255,7 +1253,7 @@ const mapHandlersRef = useRef<{
             },
             paint: {
               "fill-color": "#000000",
-              "fill-opacity": 0.0001, // شفاف للعين ومستجيب 100% لنقرات الفأرة في أي مساحة فارغة من الحي
+              "fill-opacity": 0.0001, 
             },
           });
 
@@ -1859,10 +1857,9 @@ fitDamascusBounds(map, 0);
     placeCameraRef.current = null;
     focusedPlaceRef.current = null;
     const map = mapInstanceRef.current;
-   getGeoJSONSource(map, "places-poi-source")?.setData({
-   type: "FeatureCollection",
-   features: [],
-});
+   const emptyData: PoiGeoJSON = { type: "FeatureCollection", features: [] };
+   poiDataRef.current = emptyData;
+   getGeoJSONSource(map, "places-poi-source")?.setData(emptyData);
    fitDamascusBounds(map);
   };
 
@@ -1948,13 +1945,8 @@ fitDamascusBounds(map, 0);
     ) {
       handleSelectCommandCategory(null);
       setShowAdminAreas(true);
-      const feat =
-        adminFeatures.find(
-          (f) => Number(f.properties?.id) === Number(item.id),
-        ) ||
-        adminGeoJsonRef.current?.features?.find(
-          (f) => Number(f.properties?.id) === Number(item.id),
-        );
+      
+        const feat = adminFeaturesById.get(Number(item.id));
       const props: AdminAreaProperties = feat?.properties || {
         id: item.id,
         name_ar: item.title,
@@ -1973,23 +1965,9 @@ fitDamascusBounds(map, 0);
     ) {
       handleSelectCommandCategory(null);
       setShowAdminAreas(true);
-      const feat =
-        adminFeatures.find(
-          (f) => Number(f.properties?.id) === Number(item.id),
-        ) ||
-        adminGeoJsonRef.current?.features?.find(
-          (f) => Number(f.properties?.id) === Number(item.id),
-        );
+     const feat = adminFeaturesById.get(Number(item.id));
       const parentId = feat?.properties?.parent_id;
-      const parentMun = parentId
-        ? adminFeatures.find(
-            (f) => Number(f.properties?.id) === Number(parentId),
-          )
-        : null;
-      if (parentMun) {
-        setSelectedMunicipality(parentMun.properties);
-        selectedMunIdRef.current = parentMun.properties.id;
-      }
+      const parentMun = parentId ? adminFeaturesById.get(Number(parentId)) : undefined;
       const props: AdminAreaProperties = feat?.properties || {
         id: item.id,
         name_ar: item.title,
@@ -2337,9 +2315,7 @@ fitDamascusBounds(map, 0);
           onClose={handleCloseAdminAreaCard}
           onResetToMunicipality={handleResetToMunicipality}
           onSelectNeighborhood={(n) => {
-            const feat = adminFeatures.find(
-              (f) => Number(f.properties?.id) === Number(n.id),
-            );
+            const feat = adminFeaturesById.get(Number(n.id));
             handleSelectNeighborhood(n, feat);
           }}
         />
