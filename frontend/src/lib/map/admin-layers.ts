@@ -1,13 +1,71 @@
 import type {
+  ExpressionSpecification,
+  FilterSpecification,
   Map as MapLibreMap,
   MapGeoJSONFeature,
   MapLayerMouseEvent,
   MapMouseEvent,
+  SymbolLayerSpecification,
 } from "maplibre-gl";
 import type { MutableRefObject } from "react";
 import type { AdminAreaProperties } from "@/components/places/AdminAreaCard";
 import type { AdminAreasGeoJSON } from "@/services/map-data-api";
+import { labelAreaMask } from "@/lib/geo-utils";
 import { isEventHandled, markEventHandled } from "@/lib/map/map-helpers";
+
+type AdminFeature = AdminAreasGeoJSON["features"][number];
+
+const ADMIN_SOURCE_ID = "admin-boundaries";
+const MAP_TEXT_FONT = "Klokantech Noto Sans Regular";
+
+const SECTORS_FILL_LAYER_ID = "admin-sectors-fill";
+const MUNICIPALITIES_FILL_LAYER_ID = "admin-municipalities-fill";
+const NEIGHBORHOODS_FILL_LAYER_ID = "admin-neighborhoods-fill";
+const NEIGHBORHOODS_LABEL_LAYER_ID = "admin-neighborhoods-label";
+const NEIGHBORHOODS_HIT_LAYER_ID = "admin-neighborhoods-hit";
+const SELECTION_HIT_LAYER_ID = "admin-selection-hit";
+
+const SECTOR_LAYERS = [
+  SECTORS_FILL_LAYER_ID,
+  "admin-sectors-line",
+  "admin-sectors-label",
+];
+
+const MUNICIPALITY_LAYERS = [
+  "admin-municipalities-shadow",
+  MUNICIPALITIES_FILL_LAYER_ID,
+  "admin-municipalities-line",
+  "admin-municipalities-label",
+];
+
+const NEIGHBORHOOD_LAYERS = [
+  "admin-neighborhoods-shadow",
+  "admin-neighborhoods-line",
+  NEIGHBORHOODS_LABEL_LAYER_ID,
+  NEIGHBORHOODS_HIT_LAYER_ID,
+];
+
+const POI_LAYERS = [
+  "places-poi-pins",
+  "places-poi-pin-hover",
+  "places-poi-labels",
+];
+
+const POI_CLICK_LAYERS = ["places-poi-pins", "places-poi-labels"];
+
+const BASE_INTERACTIVE_CLICK_LAYERS = [
+  NEIGHBORHOODS_LABEL_LAYER_ID,
+  "places-poi-pins",
+  "places-poi-labels",
+  "landmarks-tier1-label",
+  "landmarks-tier2-label",
+  "landmarks-tier3-label",
+];
+
+const NO_MATCH_FILTER: ExpressionSpecification = ["==", ["get", "id"], -1];
+const LEVEL_8_FILTER: ExpressionSpecification = ["==", ["get", "level"], 8];
+const LEVEL_9_FILTER: ExpressionSpecification = ["==", ["get", "level"], 9];
+const LEVEL_10_FILTER: ExpressionSpecification = ["==", ["get", "level"], 10];
 
 export interface HoveredAdminArea {
   name_ar: string;
@@ -49,46 +107,80 @@ export interface SetupAdminLayersDeps {
   onClosePlace: () => void;
 }
 
-export function setupAdminLayers(deps: SetupAdminLayersDeps) {
-  const {
-    map,
-    adminGeoJsonRef,
-    showAdminAreasRef,
-    selectedCategoriesRef,
-    routePickModeRef,
-    selectedPlaceRef,
-    hoveredSectorIdRef,
-    hoveredMunIdRef,
-    hoveredNeighIdRef,
-    selectedMunIdRef,
-    selectedNeighIdRef,
-    setHoveredAdminArea,
-    setRoutingDestination,
-    setRoutePickMode,
-    onSelectAdminSector,
-    onSelectMunicipality,
-    onSelectNeighborhood,
-    onResetToAllMunicipalities,
-    onClosePlace,
-  } = deps;
+function setLayersVisibility(
+  map: MapLibreMap,
+  layers: string[],
+  visible: boolean,
+) {
+  const visibility = visible ? "visible" : "none";
+  for (const id of layers) {
+    if (
+      map.getLayer(id) &&
+      map.getLayoutProperty(id, "visibility") !== visibility
+    ) {
+      map.setLayoutProperty(id, "visibility", visibility);
+    }
+  }
+}
 
-  if (map.getSource("admin-boundaries")) return;
+function setLayersFilter(
+  map: MapLibreMap,
+  layers: string[],
+  filter: FilterSpecification,
+) {
+  for (const id of layers) {
+    if (map.getLayer(id)) {
+      map.setFilter(id, filter);
+    }
+  }
+}
 
-  map.addSource("admin-boundaries", {
+function updateHoveredFeature(
+  map: MapLibreMap,
+  ref: MutableRefObject<number | null>,
+  nextId: number | null,
+) {
+  const previousId = ref.current;
+  if (previousId === nextId) return;
+
+  if (map.getSource(ADMIN_SOURCE_ID)) {
+    if (previousId !== null) {
+      map.setFeatureState(
+        { source: ADMIN_SOURCE_ID, id: previousId },
+        { hover: false },
+      );
+    }
+    if (nextId !== null) {
+      map.setFeatureState(
+        { source: ADMIN_SOURCE_ID, id: nextId },
+        { hover: true },
+      );
+    }
+  }
+
+  ref.current = nextId;
+}
+
+function addAdminSourceAndLayers(
+  map: MapLibreMap,
+  initialData: AdminAreasGeoJSON | null,
+) {
+  map.addSource(ADMIN_SOURCE_ID, {
     type: "geojson",
-    data: adminGeoJsonRef.current || {
+    data: initialData || {
       type: "FeatureCollection",
       features: [],
     },
     promoteId: "id",
   });
 
+  // القطاعات (Level 8)
   map.addLayer({
-    id: "admin-sectors-fill",
+    id: SECTORS_FILL_LAYER_ID,
     type: "fill",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     maxzoom: 12,
-    filter: ["==", ["get", "level"], 8],
+    filter: LEVEL_8_FILTER,
     paint: {
       "fill-color": [
         "case",
@@ -107,20 +199,20 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
   map.addLayer({
     id: "admin-sectors-line",
     type: "line",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     maxzoom: 12,
-    filter: ["==", ["get", "level"], 8],
+    filter: LEVEL_8_FILTER,
     paint: { "line-color": "#064239", "line-width": 2.5 },
   });
   map.addLayer({
     id: "admin-sectors-label",
     type: "symbol",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     maxzoom: 12,
-    filter: ["==", ["get", "level"], 8],
+    filter: LEVEL_8_FILTER,
     layout: {
       "text-field": ["get", "name_ar"],
-      "text-font": ["Klokantech Noto Sans Regular"],
+      "text-font": [MAP_TEXT_FONT],
     },
     paint: {
       "text-color": "#064239",
@@ -133,10 +225,10 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
   map.addLayer({
     id: "admin-municipalities-shadow",
     type: "line",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 12,
     maxzoom: 13,
-    filter: ["==", ["get", "level"], 9],
+    filter: LEVEL_9_FILTER,
     layout: { visibility: "none" },
     paint: {
       "line-color": "#032d27",
@@ -163,12 +255,12 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
 
   // 2. ملء البلديات (Level 9)
   map.addLayer({
-    id: "admin-municipalities-fill",
+    id: MUNICIPALITIES_FILL_LAYER_ID,
     type: "fill",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 12,
     maxzoom: 13,
-    filter: ["==", ["get", "level"], 9],
+    filter: LEVEL_9_FILTER,
     layout: { visibility: "none" },
     paint: {
       "fill-color": [
@@ -192,10 +284,10 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
   map.addLayer({
     id: "admin-municipalities-line",
     type: "line",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 12,
     maxzoom: 13,
-    filter: ["==", ["get", "level"], 9],
+    filter: LEVEL_9_FILTER,
     layout: { visibility: "none" },
     paint: {
       "line-color": [
@@ -222,8 +314,8 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
   map.addLayer({
     id: "admin-municipalities-label",
     type: "symbol",
-    source: "admin-boundaries",
-    filter: ["==", ["get", "level"], 9],
+    source: ADMIN_SOURCE_ID,
+    filter: LEVEL_9_FILTER,
     minzoom: 12,
     maxzoom: 13,
     layout: {
@@ -238,7 +330,7 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
         ["slice", ["to-string", ["get", "name_ar"]], 12],
         ["get", "name_ar"],
       ],
-      "text-font": ["Klokantech Noto Sans Regular"],
+      "text-font": [MAP_TEXT_FONT],
       "text-size": ["interpolate", ["linear"], ["zoom"], 11, 11.5, 14, 14.5],
       "text-allow-overlap": false,
     },
@@ -253,9 +345,9 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
   map.addLayer({
     id: "admin-neighborhoods-shadow",
     type: "line",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 13,
-    filter: ["==", ["get", "id"], -1],
+    filter: NO_MATCH_FILTER,
     layout: { visibility: "none" },
     paint: {
       "line-color": "#032d27",
@@ -272,11 +364,11 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
 
   // 6. ملء الأحياء (Level 10)
   map.addLayer({
-    id: "admin-neighborhoods-fill",
+    id: NEIGHBORHOODS_FILL_LAYER_ID,
     type: "fill",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 13,
-    filter: ["==", ["get", "id"], -1],
+    filter: NO_MATCH_FILTER,
     layout: { visibility: "none" },
     paint: {
       "fill-color": [
@@ -302,9 +394,9 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
   map.addLayer({
     id: "admin-neighborhoods-line",
     type: "line",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 13,
-    filter: ["==", ["get", "id"], -1],
+    filter: NO_MATCH_FILTER,
     layout: { visibility: "none" },
     paint: {
       "line-color": [
@@ -326,11 +418,11 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
 
   // 8. طبقة الاستشعار التفاعلية لكافة الأحياء
   map.addLayer({
-    id: "admin-neighborhoods-hit",
+    id: NEIGHBORHOODS_HIT_LAYER_ID,
     type: "fill",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 13,
-    filter: ["==", ["get", "level"], 10],
+    filter: LEVEL_10_FILTER,
     layout: { visibility: "none" },
     paint: {
       "fill-color": "#000000",
@@ -340,15 +432,15 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
 
   // 9. أسماء الأحياء (Level 10)
   map.addLayer({
-    id: "admin-neighborhoods-label",
+    id: NEIGHBORHOODS_LABEL_LAYER_ID,
     type: "symbol",
-    source: "admin-boundaries",
+    source: ADMIN_SOURCE_ID,
     minzoom: 13,
-    filter: ["==", ["get", "level"], 10],
+    filter: LEVEL_10_FILTER,
     layout: {
-      visibility: "visible",
+      visibility: "none",
       "text-field": ["get", "name_ar"],
-      "text-font": ["Klokantech Noto Sans Regular"],
+      "text-font": [MAP_TEXT_FONT],
       "text-size": [
         "interpolate",
         ["linear"],
@@ -372,107 +464,112 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
   });
 
   map.addLayer({
-    id: "admin-selection-hit",
+    id: SELECTION_HIT_LAYER_ID,
     type: "fill",
-    source: "admin-boundaries",
-    filter: ["==", ["get", "id"], -1],
+    source: ADMIN_SOURCE_ID,
+    filter: NO_MATCH_FILTER,
     layout: { visibility: "none" },
     paint: { "fill-opacity": 0 },
   });
+}
 
-  // أحداث التفاعل مع البلديات
-  map.on("mousemove", "admin-municipalities-fill", (e) => {
-    if (!showAdminAreasRef.current || selectedCategoriesRef.current.length)
-      return;
-    if (e.features && e.features[0]) {
-      const feat = e.features[0];
-      const id = Number(feat.id);
-      if (hoveredMunIdRef.current !== null && hoveredMunIdRef.current !== id) {
-        map.setFeatureState(
-          { source: "admin-boundaries", id: hoveredMunIdRef.current },
-          { hover: false },
-        );
-      }
-      hoveredMunIdRef.current = id;
-      map.setFeatureState({ source: "admin-boundaries", id }, { hover: true });
-      map.getCanvas().style.cursor = "pointer";
+function bindAdminEvents(deps: SetupAdminLayersDeps) {
+  const {
+    map,
+    adminGeoJsonRef,
+    showAdminAreasRef,
+    selectedCategoriesRef,
+    routePickModeRef,
+    selectedPlaceRef,
+    hoveredSectorIdRef,
+    hoveredMunIdRef,
+    hoveredNeighIdRef,
+    selectedMunIdRef,
+    selectedNeighIdRef,
+    setHoveredAdminArea,
+    setRoutingDestination,
+    setRoutePickMode,
+    onSelectAdminSector,
+    onSelectMunicipality,
+    onSelectNeighborhood,
+    onResetToAllMunicipalities,
+    onClosePlace,
+  } = deps;
 
-      const p = feat.properties as AdminAreaProperties;
-      const childCount = adminGeoJsonRef.current
-        ? adminGeoJsonRef.current.features.filter(
-            (f) =>
-              Number(f.properties?.level) === 10 &&
-              Number(f.properties?.parent_id) === id,
-          ).length
-        : undefined;
-      setHoveredAdminArea({
-        name_ar: p.name_ar,
-        level: 9,
-        neighborhoods_count: childCount,
-        point: { x: e.point.x, y: e.point.y },
-      });
-    }
-  });
-
-  map.on("mouseleave", "admin-municipalities-fill", () => {
-    if (hoveredMunIdRef.current !== null) {
-      map.setFeatureState(
-        { source: "admin-boundaries", id: hoveredMunIdRef.current },
-        { hover: false },
-      );
-      hoveredMunIdRef.current = null;
-    }
+  const clearHoverArea = (ref: MutableRefObject<number | null>) => {
+    updateHoveredFeature(map, ref, null);
     map.getCanvas().style.cursor = "";
     setHoveredAdminArea(null);
-  });
-
-  map.on("click", "admin-sectors-fill", (e) => {
-    if (
-      routePickModeRef.current ||
-      !showAdminAreasRef.current ||
-      !e.features?.length
-    )
-      return;
-    markEventHandled(e.originalEvent);
-    onSelectAdminSector(e.features[0].properties as AdminAreaProperties);
-  });
-
-  const hoverSector = (id: number | null) => {
-    const previous = hoveredSectorIdRef.current;
-    if (previous === id) return;
-    if (previous !== null)
-      map.setFeatureState(
-        { source: "admin-boundaries", id: previous },
-        { hover: false },
-      );
-    if (id !== null)
-      map.setFeatureState(
-        { source: "admin-boundaries", id },
-        { hover: true },
-      );
-    hoveredSectorIdRef.current = id;
   };
 
-  map.on("mousemove", "admin-sectors-fill", (e) => {
-    hoverSector(e.features?.[0]?.properties.id ?? null);
+  // أحداث التفاعل مع القطاعات
+  map.on("click", SECTORS_FILL_LAYER_ID, (e) => {
+    if (routePickModeRef.current || !showAdminAreasRef.current) return;
+    const feat = e.features?.[0];
+    if (!feat) return;
+    markEventHandled(e.originalEvent);
+    onSelectAdminSector(feat.properties as AdminAreaProperties);
+  });
+
+  map.on("mousemove", SECTORS_FILL_LAYER_ID, (e) => {
+    const rawId = e.features?.[0]?.properties?.id;
+    updateHoveredFeature(
+      map,
+      hoveredSectorIdRef,
+      rawId !== undefined && rawId !== null ? Number(rawId) : null,
+    );
     map.getCanvas().style.cursor = "pointer";
   });
-  map.on("mouseleave", "admin-sectors-fill", () => {
-    hoverSector(null);
+
+  map.on("mouseleave", SECTORS_FILL_LAYER_ID, () => {
+    updateHoveredFeature(map, hoveredSectorIdRef, null);
     map.getCanvas().style.cursor = "";
   });
 
-  map.on("click", "admin-municipalities-fill", (e) => {
-    if (routePickModeRef.current) return;
-    if (!showAdminAreasRef.current || selectedCategoriesRef.current.length)
+  // أحداث التفاعل مع البلديات
+  map.on("mousemove", MUNICIPALITIES_FILL_LAYER_ID, (e) => {
+    if (!showAdminAreasRef.current || selectedCategoriesRef.current.length) {
       return;
+    }
+    const feat = e.features?.[0];
+    if (!feat) return;
+
+    const id = Number(feat.id);
+    updateHoveredFeature(map, hoveredMunIdRef, id);
+    map.getCanvas().style.cursor = "pointer";
+
+    const p = feat.properties as AdminAreaProperties;
+    const childCount = adminGeoJsonRef.current
+      ? adminGeoJsonRef.current.features.filter(
+          (f) =>
+            Number(f.properties?.level) === 10 &&
+            Number(f.properties?.parent_id) === id,
+        ).length
+      : undefined;
+
+    setHoveredAdminArea({
+      name_ar: p.name_ar,
+      level: 9,
+      neighborhoods_count: childCount,
+      point: { x: e.point.x, y: e.point.y },
+    });
+  });
+
+  map.on("mouseleave", MUNICIPALITIES_FILL_LAYER_ID, () => {
+    clearHoverArea(hoveredMunIdRef);
+  });
+
+  map.on("click", MUNICIPALITIES_FILL_LAYER_ID, (e) => {
+    if (routePickModeRef.current) return;
+    if (!showAdminAreasRef.current || selectedCategoriesRef.current.length) {
+      return;
+    }
     markEventHandled(e.originalEvent);
     setHoveredAdminArea(null);
-    if (e.features && e.features[0]) {
-      const feat = e.features[0];
-      const props = feat.properties as AdminAreaProperties;
-      onSelectMunicipality(props, feat);
-    }
+
+    const feat = e.features?.[0];
+    if (!feat) return;
+    onSelectMunicipality(feat.properties as AdminAreaProperties, feat);
   });
 
   // أحداث التفاعل والنقر على الأحياء
@@ -482,91 +579,70 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
       !showAdminAreasRef.current ||
       selectedCategoriesRef.current.length ||
       isEventHandled(e.originalEvent)
-    )
+    ) {
       return;
+    }
     markEventHandled(e.originalEvent);
 
-    const poiLayers = ["places-poi-pins", "places-poi-labels"].filter((id) =>
+    const activePoiLayers = POI_CLICK_LAYERS.filter((id) =>
       Boolean(map.getLayer(id)),
     );
     const poiHits =
-      poiLayers.length > 0
-        ? map.queryRenderedFeatures(e.point, { layers: poiLayers })
+      activePoiLayers.length > 0
+        ? map.queryRenderedFeatures(e.point, { layers: activePoiLayers })
         : [];
-    if (poiHits && poiHits.length > 0) return;
+    if (poiHits.length > 0) return;
 
     setHoveredAdminArea(null);
-    if (e.features && e.features[0]) {
-      const feat = e.features[0];
-      if (
-        selectedNeighIdRef.current !== null &&
-        Number(feat.properties.id) !== Number(selectedNeighIdRef.current)
-      ) {
-        onResetToAllMunicipalities();
-        return;
-      }
-      const props = feat.properties as AdminAreaProperties;
-      onSelectNeighborhood(props, feat);
+    const feat = e.features?.[0];
+    if (!feat) return;
+
+    if (
+      selectedNeighIdRef.current !== null &&
+      Number(feat.properties.id) !== Number(selectedNeighIdRef.current)
+    ) {
+      onResetToAllMunicipalities();
+      return;
     }
+    onSelectNeighborhood(feat.properties as AdminAreaProperties, feat);
   };
 
   const handleNeighMove = (e: MapLayerMouseEvent) => {
     if (selectedCategoriesRef.current.length) return;
-    if (e.features && e.features[0]) {
-      const isLabel = e.features[0].layer?.id === "admin-neighborhoods-label";
-      if (showAdminAreasRef.current || isLabel) {
-        map.getCanvas().style.cursor = "pointer";
-      }
+    const feat = e.features?.[0];
+    if (!feat) return;
 
-      if (showAdminAreasRef.current) {
-        const feat = e.features[0];
-        const id = Number(feat.id);
-        if (
-          hoveredNeighIdRef.current !== null &&
-          hoveredNeighIdRef.current !== id
-        ) {
-          map.setFeatureState(
-            { source: "admin-boundaries", id: hoveredNeighIdRef.current },
-            { hover: false },
-          );
-        }
-        hoveredNeighIdRef.current = id;
-        map.setFeatureState(
-          { source: "admin-boundaries", id },
-          { hover: true },
-        );
-
-        const p = feat.properties as AdminAreaProperties;
-        setHoveredAdminArea({
-          name_ar: p.name_ar,
-          level: 10,
-          parent_name_ar: p.parent_name_ar,
-          point: { x: e.point.x, y: e.point.y },
-        });
-      }
+    const isLabel = feat.layer?.id === NEIGHBORHOODS_LABEL_LAYER_ID;
+    if (showAdminAreasRef.current || isLabel) {
+      map.getCanvas().style.cursor = "pointer";
     }
+    if (!showAdminAreasRef.current) return;
+
+    updateHoveredFeature(map, hoveredNeighIdRef, Number(feat.id));
+
+    const p = feat.properties as AdminAreaProperties;
+    setHoveredAdminArea({
+      name_ar: p.name_ar,
+      level: 10,
+      parent_name_ar: p.parent_name_ar,
+      point: { x: e.point.x, y: e.point.y },
+    });
   };
 
   const handleNeighLeave = () => {
-    if (hoveredNeighIdRef.current !== null) {
-      map.setFeatureState(
-        { source: "admin-boundaries", id: hoveredNeighIdRef.current },
-        { hover: false },
-      );
-      hoveredNeighIdRef.current = null;
-    }
-    map.getCanvas().style.cursor = "";
-    setHoveredAdminArea(null);
+    clearHoverArea(hoveredNeighIdRef);
   };
 
-  map.on("click", "admin-neighborhoods-label", handleNeighClick);
-  map.on("mousemove", "admin-neighborhoods-label", handleNeighMove);
-  map.on("mouseleave", "admin-neighborhoods-label", handleNeighLeave);
+  for (const layerId of [
+    NEIGHBORHOODS_LABEL_LAYER_ID,
+    NEIGHBORHOODS_HIT_LAYER_ID,
+  ]) {
+    map.on("click", layerId, handleNeighClick);
+    map.on("mousemove", layerId, handleNeighMove);
+    map.on("mouseleave", layerId, handleNeighLeave);
+  }
 
-  map.on("click", "admin-neighborhoods-hit", handleNeighClick);
-  map.on("mousemove", "admin-neighborhoods-hit", handleNeighMove);
-  map.on("mouseleave", "admin-neighborhoods-hit", handleNeighLeave);
-
+  // نقرة الخريطة العامة
   map.on("click", (e: MapMouseEvent) => {
     if (routePickModeRef.current) {
       setRoutingDestination({
@@ -580,12 +656,15 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
     if (isEventHandled(e.originalEvent)) return;
 
     if (
-      selectedMunIdRef.current !== null ||
-      selectedNeighIdRef.current !== null
+      showAdminAreasRef.current &&
+      !selectedCategoriesRef.current.length &&
+      (selectedMunIdRef.current !== null ||
+        selectedNeighIdRef.current !== null) &&
+      map.getLayer(SELECTION_HIT_LAYER_ID)
     ) {
       const insideSelectedArea =
         map.queryRenderedFeatures(e.point, {
-          layers: ["admin-selection-hit"],
+          layers: [SELECTION_HIT_LAYER_ID],
         }).length > 0;
       if (!insideSelectedArea) {
         onResetToAllMunicipalities();
@@ -593,20 +672,14 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
       }
     }
 
-    const interactiveLayers = [
-      "admin-neighborhoods-label",
-      "places-poi-pins",
-      "places-poi-labels",
-      "landmarks-tier1-label",
-      "landmarks-tier2-label",
-      "landmarks-tier3-label",
-    ];
-    if (showAdminAreasRef.current) {
-      interactiveLayers.push(
-        "admin-municipalities-fill",
-        "admin-neighborhoods-fill",
-      );
-    }
+    const interactiveLayers = showAdminAreasRef.current
+      ? [
+          ...BASE_INTERACTIVE_CLICK_LAYERS,
+          MUNICIPALITIES_FILL_LAYER_ID,
+          NEIGHBORHOODS_FILL_LAYER_ID,
+        ]
+      : BASE_INTERACTIVE_CLICK_LAYERS;
+
     const activeLayers = interactiveLayers.filter((id) =>
       Boolean(map.getLayer(id)),
     );
@@ -614,7 +687,239 @@ export function setupAdminLayers(deps: SetupAdminLayersDeps) {
       activeLayers.length > 0
         ? map.queryRenderedFeatures(e.point, { layers: activeLayers })
         : [];
-    if (hits && hits.length > 0) return;
+    if (hits.length > 0) return;
     if (selectedPlaceRef.current) onClosePlace();
   });
+}
+
+export function setupAdminLayers(deps: SetupAdminLayersDeps) {
+  if (deps.map.getSource(ADMIN_SOURCE_ID)) return;
+
+  addAdminSourceAndLayers(deps.map, deps.adminGeoJsonRef.current);
+  bindAdminEvents(deps);
+}
+
+function getActiveAdminLevel(zoom: number, showBoundaries: boolean) {
+  if (!showBoundaries || zoom >= 14) return -1;
+  if (zoom < 12) return 0;
+  if (zoom < 13) return 1;
+  return 2;
+}
+
+function applyAdminFilters(
+  map: MapLibreMap,
+  showBoundaries: boolean,
+  activeAdminSector: AdminAreaProperties | null,
+  selectedMunicipality: AdminAreaProperties | null,
+  selectedNeighborhood: AdminAreaProperties | null,
+  adminFeatures: AdminFeature[],
+) {
+  const selection = selectedNeighborhood || selectedMunicipality;
+  setLayersVisibility(
+    map,
+    [SELECTION_HIT_LAYER_ID],
+    showBoundaries && Boolean(selection),
+  );
+  setLayersFilter(
+    map,
+    [SELECTION_HIT_LAYER_ID],
+    ["==", ["to-number", ["get", "id"]], Number(selection?.id ?? -1)],
+  );
+
+  const municipalityFilter: FilterSpecification = selectedMunicipality
+    ? ["==", ["get", "id"], selectedMunicipality.id]
+    : activeAdminSector
+      ? ["==", ["get", "parent_id"], activeAdminSector.id]
+      : LEVEL_9_FILTER;
+  setLayersFilter(map, MUNICIPALITY_LAYERS, municipalityFilter);
+
+  const neighborhoodFilter: FilterSpecification = selectedMunicipality
+    ? [
+        "all",
+        LEVEL_10_FILTER,
+        ["==", ["get", "parent_id"], selectedMunicipality.id],
+      ]
+    : activeAdminSector
+      ? [
+          "in",
+          ["get", "parent_id"],
+          [
+            "literal",
+            adminFeatures
+              .filter((f) => f.properties.parent_id === activeAdminSector.id)
+              .map((f) => f.properties.id),
+          ],
+        ]
+      : LEVEL_10_FILTER;
+  setLayersFilter(map, NEIGHBORHOOD_LAYERS, neighborhoodFilter);
+
+  const neighborhoodFillFilter: FilterSpecification = selectedNeighborhood
+    ? [
+        "==",
+        ["to-number", ["get", "id"]],
+        Number(selectedNeighborhood.id),
+      ]
+    : NO_MATCH_FILTER;
+  setLayersFilter(map, [NEIGHBORHOODS_FILL_LAYER_ID], neighborhoodFillFilter);
+}
+
+function buildAreasByLevel(
+  adminFeatures: AdminFeature[],
+  activeAdminSector: AdminAreaProperties | null,
+  selectedMunicipality: AdminAreaProperties | null,
+): AdminFeature[][] {
+  const municipalities = adminFeatures.filter(
+    ({ properties: p }) =>
+      p.level === 9 &&
+      (selectedMunicipality
+        ? p.id === selectedMunicipality.id
+        : !activeAdminSector || p.parent_id === activeAdminSector.id),
+  );
+  const municipalityIds = new Set(municipalities.map((f) => f.properties.id));
+
+  return [
+    adminFeatures.filter((f) => f.properties.level === 8),
+    municipalities,
+    adminFeatures.filter(
+      ({ properties: p }) =>
+        p.level === 10 &&
+        ((!selectedMunicipality && !activeAdminSector) ||
+          (p.parent_id !== undefined && municipalityIds.has(p.parent_id))),
+    ),
+  ];
+}
+
+function restoreMaskedLabels(
+  map: MapLibreMap,
+  basemapLabels: SymbolLayerSpecification[],
+  maskedLabels: Set<string>,
+) {
+  for (const layer of basemapLabels) {
+    const originalTextField = layer.layout?.["text-field"];
+    if (maskedLabels.delete(layer.id) && originalTextField !== undefined) {
+      map.setLayoutProperty(layer.id, "text-field", originalTextField);
+    }
+  }
+}
+
+interface BindAdminVisibilityOptions {
+  map: MapLibreMap;
+  showAdminAreas: boolean;
+  showPlaces: boolean;
+  activeAdminSector: AdminAreaProperties | null;
+  selectedMunicipality: AdminAreaProperties | null;
+  selectedNeighborhood: AdminAreaProperties | null;
+  adminFeatures: AdminFeature[];
+  basemapLabelsRef: MutableRefObject<SymbolLayerSpecification[]>;
+  maskedLabelsRef: MutableRefObject<Set<string>>;
+}
+
+export function bindAdminVisibility({
+  map,
+  showAdminAreas,
+  showPlaces,
+  activeAdminSector,
+  selectedMunicipality,
+  selectedNeighborhood,
+  adminFeatures,
+  basemapLabelsRef,
+  maskedLabelsRef,
+}: BindAdminVisibilityOptions): () => void {
+  const showBoundaries = showAdminAreas && !showPlaces;
+
+  setLayersVisibility(map, POI_LAYERS, showPlaces);
+  applyAdminFilters(
+    map,
+    showBoundaries,
+    activeAdminSector,
+    selectedMunicipality,
+    selectedNeighborhood,
+    adminFeatures,
+  );
+
+  const areasByLevel = buildAreasByLevel(
+    adminFeatures,
+    activeAdminSector,
+    selectedMunicipality,
+  );
+
+  let previousLevel: number | undefined;
+  let applyBatch: (() => void) | undefined;
+  const cancelBatch = () => {
+    if (applyBatch) map.off("idle", applyBatch);
+    applyBatch = undefined;
+  };
+
+  const syncZoomVisibility = () => {
+    const zoom = map.getZoom();
+    const showNeighborhoods = showBoundaries && zoom >= 13 && zoom < 14;
+    const level = getActiveAdminLevel(zoom, showBoundaries);
+
+    if (level !== previousLevel) {
+      previousLevel = level;
+      cancelBatch();
+      const areas = areasByLevel[level];
+
+      if (!areas?.length) {
+        restoreMaskedLabels(
+          map,
+          basemapLabelsRef.current,
+          maskedLabelsRef.current,
+        );
+      } else {
+        const minZoom = level === 0 ? map.getMinZoom() : 11 + level;
+        const pending = basemapLabelsRef.current
+          .filter(
+            (layer) =>
+              (layer.minzoom ?? 0) < 12 + level &&
+              (layer.maxzoom ?? Infinity) > minZoom,
+          )
+          .reverse();
+        let mask: ReturnType<typeof labelAreaMask>;
+
+        applyBatch = () => {
+          mask ??= labelAreaMask(areas);
+          for (const layer of pending.splice(0, 3)) {
+            const originalTextField = layer.layout?.["text-field"];
+            if (originalTextField === undefined) continue;
+            map.setLayoutProperty(
+              layer.id,
+              "text-field",
+              ["case", mask, "", originalTextField] as unknown as NonNullable<
+                SymbolLayerSpecification["layout"]
+              >["text-field"],
+            );
+            maskedLabelsRef.current.add(layer.id);
+          }
+          if (pending.length) {
+            map.once("idle", applyBatch);
+            map.triggerRepaint();
+          }
+        };
+        map.once("idle", applyBatch);
+        map.triggerRepaint();
+      }
+    }
+
+    setLayersVisibility(map, SECTOR_LAYERS, showBoundaries && zoom < 12);
+    setLayersVisibility(
+      map,
+      MUNICIPALITY_LAYERS,
+      showBoundaries && zoom >= 12 && zoom < 13,
+    );
+    setLayersVisibility(map, NEIGHBORHOOD_LAYERS, showNeighborhoods);
+    setLayersVisibility(
+      map,
+      [NEIGHBORHOODS_FILL_LAYER_ID],
+      showNeighborhoods && Boolean(selectedNeighborhood),
+    );
+  };
+
+  syncZoomVisibility();
+  map.on("zoom", syncZoomVisibility);
+
+  return () => {
+    cancelBatch();
+    map.off("zoom", syncZoomVisibility);
+  };
 }

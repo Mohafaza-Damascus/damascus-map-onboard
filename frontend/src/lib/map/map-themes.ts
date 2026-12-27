@@ -36,6 +36,7 @@ export const FIGMA_TOKENS = {
 
 export type ThemeKey = 'classic' | 'governorate';
 export type MapColorMode = 'light' | 'dark';
+
 export interface ThemeConfig {
   id: ThemeKey;
   label: string;
@@ -57,6 +58,24 @@ export interface ThemeConfig {
     text: string;
     halo: string;
   };
+}
+
+interface ThemeableMap {
+  getLayer(id: string): unknown;
+  getPaintProperty(layerId: string, name: string): unknown;
+  setPaintProperty(layerId: string, name: string, value: unknown): void;
+}
+
+type PaintEntry = [layerId: string, prop: string, value: string];
+
+interface NaturePalette {
+  greenFill: string;
+  greenOutline: string;
+  waterFill: string;
+  waterwayLine: string;
+  highwayAreaFill: string;
+  motorwayLinkLine: string;
+  motorwayLinkCasing: string;
 }
 
 export const THEMES: Record<ThemeKey, ThemeConfig> = {
@@ -108,65 +127,7 @@ export const THEMES: Record<ThemeKey, ThemeConfig> = {
   },
 };
 
-/**
- * دالة تطبيق النمط اللوني على الخريطة مباشرة وفورياً باستخدام WebGL paint properties
- */
-const governoratePaint: [string, string, string][] = [
-  ...['park', 'landcover-grass', 'landcover-grass-park', 'landcover-wood'].flatMap(
-    (id): [string, string, string][] => [
-      [id, 'fill-color', '#a8d5a2'],
-      [id, 'fill-outline-color', '#78ae75'],
-    ],
-  ),
-  ...['water', 'water-intermittent'].map(
-    (id): [string, string, string] => [id, 'fill-color', '#9dcce8'],
-  ),
-  ...['waterway_tunnel', 'waterway-other', 'waterway-other-intermittent',
-    'waterway-stream-canal', 'waterway-stream-canal-intermittent',
-    'waterway-river', 'waterway-river-intermittent'].map(
-    (id): [string, string, string] => [id, 'line-color', '#79b7db'],
-  ),
-  ['highway-area', 'fill-color', '#aeb7ba'],
-  ...['tunnel-motorway-link', 'bridge-motorway-link'].flatMap(
-    (id): [string, string, string][] => [
-      [id, 'line-color', '#aeb7ba'],
-      [`${id}-casing`, 'line-color', '#ffffff'],
-    ],
-  ),
-];
-const originalNaturePaint = new WeakMap<object, Map<string, unknown>>();
-
-const darkNaturePaint: [string, string, string][] = [
-  ...['park', 'landcover-grass', 'landcover-grass-park', 'landcover-wood'].flatMap(
-    (id): [string, string, string][] => [
-      [id, 'fill-color', '#29483b'],
-      [id, 'fill-outline-color', '#3b6652'],
-    ],
-  ),
-  ...['water', 'water-intermittent'].map(
-    (id): [string, string, string] => [id, 'fill-color', '#233f50'],
-  ),
-  ...[
-    'waterway_tunnel',
-    'waterway-other',
-    'waterway-other-intermittent',
-    'waterway-stream-canal',
-    'waterway-stream-canal-intermittent',
-    'waterway-river',
-    'waterway-river-intermittent',
-  ].map(
-    (id): [string, string, string] => [id, 'line-color', '#41677d'],
-  ),
-  ['highway-area', 'fill-color', '#343d3b'],
-  ...['tunnel-motorway-link', 'bridge-motorway-link'].flatMap(
-    (id): [string, string, string][] => [
-      [id, 'line-color', '#c4aa79'],
-      [`${id}-casing`, 'line-color', '#303936'],
-    ],
-  ),
-];
-
-const darkMapColors: ThemeConfig['colors'] = {
+const DARK_MAP_COLORS: ThemeConfig['colors'] = {
   motorway: '#c6a878',
   motorwayCasing: '#454943',
   primary: '#aaa895',
@@ -180,15 +141,202 @@ const darkMapColors: ThemeConfig['colors'] = {
   buildingOutline: '#46504a',
   text: '#d0d5cc',
   halo: '#252b29',
-};  
+};
 
-interface ThemeableMap {
-  getLayer(id: string): unknown;
-  getPaintProperty(layerId: string, name: string): unknown;
-  setPaintProperty(layerId: string, name: string, value: unknown): void;
+const GREEN_AREA_LAYERS = [
+  'park',
+  'landcover-grass',
+  'landcover-grass-park',
+  'landcover-wood',
+];
+
+const WATER_LAYERS = ['water', 'water-intermittent'];
+
+const WATERWAY_LAYERS = [
+  'waterway_tunnel',
+  'waterway-other',
+  'waterway-other-intermittent',
+  'waterway-stream-canal',
+  'waterway-stream-canal-intermittent',
+  'waterway-river',
+  'waterway-river-intermittent',
+];
+
+const MOTORWAY_LINK_LAYERS = ['tunnel-motorway-link', 'bridge-motorway-link'];
+
+const BUILDING_LAYERS = ['building', 'building-top'];
+
+const MOTORWAY_LAYERS = [
+  'highway-motorway',
+  'highway-trunk',
+  'tunnel-motorway',
+  'tunnel-trunk-primary',
+  'bridge-motorway',
+  'bridge-trunk-primary',
+  'highway-motorway-link',
+];
+
+const MOTORWAY_CASING_LAYERS = [
+  'highway-motorway-casing',
+  'highway-trunk-casing',
+  'tunnel-motorway-casing',
+  'tunnel-trunk-primary-casing',
+  'bridge-motorway-casing',
+  'bridge-trunk-primary-casing',
+  'highway-motorway-link-casing',
+];
+
+const PRIMARY_LAYERS = ['highway-primary'];
+const PRIMARY_CASING_LAYERS = ['highway-primary-casing'];
+
+const SECONDARY_LAYERS = [
+  'highway-secondary-tertiary',
+  'highway-link',
+  'tunnel-secondary-tertiary',
+  'tunnel-link',
+  'bridge-secondary-tertiary',
+  'bridge-link',
+];
+
+const SECONDARY_CASING_LAYERS = [
+  'highway-secondary-tertiary-casing',
+  'highway-link-casing',
+  'tunnel-secondary-tertiary-casing',
+  'tunnel-link-casing',
+  'bridge-secondary-tertiary-casing',
+  'bridge-link-casing',
+];
+
+const MINOR_LAYERS = [
+  'highway-minor',
+  'highway-path',
+  'tunnel-minor',
+  'tunnel-service-track',
+  'tunnel-path',
+  'bridge-minor',
+  'bridge-path',
+];
+
+const MINOR_CASING_LAYERS = [
+  'highway-minor-casing',
+  'tunnel-minor-casing',
+  'tunnel-service-track-casing',
+  'bridge-minor-casing',
+  'bridge-path-casing',
+];
+
+const LABEL_LAYERS = [
+  'highway-name-major',
+  'highway-name-minor',
+  'highway-name-path',
+];
+
+function buildNaturePaint(palette: NaturePalette): PaintEntry[] {
+  return [
+    ...GREEN_AREA_LAYERS.flatMap((id): PaintEntry[] => [
+      [id, 'fill-color', palette.greenFill],
+      [id, 'fill-outline-color', palette.greenOutline],
+    ]),
+    ...WATER_LAYERS.map((id): PaintEntry => [
+      id,
+      'fill-color',
+      palette.waterFill,
+    ]),
+    ...WATERWAY_LAYERS.map((id): PaintEntry => [
+      id,
+      'line-color',
+      palette.waterwayLine,
+    ]),
+    ['highway-area', 'fill-color', palette.highwayAreaFill],
+    ...MOTORWAY_LINK_LAYERS.flatMap((id): PaintEntry[] => [
+      [id, 'line-color', palette.motorwayLinkLine],
+      [`${id}-casing`, 'line-color', palette.motorwayLinkCasing],
+    ]),
+  ];
 }
+
+const GOVERNORATE_NATURE_PAINT = buildNaturePaint({
+  greenFill: '#a8d5a2',
+  greenOutline: '#78ae75',
+  waterFill: '#9dcce8',
+  waterwayLine: '#79b7db',
+  highwayAreaFill: '#aeb7ba',
+  motorwayLinkLine: '#aeb7ba',
+  motorwayLinkCasing: '#ffffff',
+});
+
+const DARK_NATURE_PAINT = buildNaturePaint({
+  greenFill: '#29483b',
+  greenOutline: '#3b6652',
+  waterFill: '#233f50',
+  waterwayLine: '#41677d',
+  highwayAreaFill: '#343d3b',
+  motorwayLinkLine: '#c4aa79',
+  motorwayLinkCasing: '#303936',
+});
+
+const originalNaturePaint = new WeakMap<ThemeableMap, Map<string, unknown>>();
+
+function getOriginalPaintCache(map: ThemeableMap): Map<string, unknown> {
+  let cache = originalNaturePaint.get(map);
+  if (!cache) {
+    cache = new Map();
+    originalNaturePaint.set(map, cache);
+  }
+  return cache;
+}
+
+function safeSetPaint(
+  map: ThemeableMap,
+  layerId: string,
+  prop: string,
+  value: unknown,
+) {
+  try {
+    if (map.getLayer(layerId)) {
+      map.setPaintProperty(layerId, prop, value);
+    }
+  } catch {
+    // طبقة اختيارية غير متوفرة
+  }
+}
+
+function setLayersPaint(
+  map: ThemeableMap,
+  layers: string[],
+  prop: string,
+  value: unknown,
+) {
+  for (const id of layers) {
+    safeSetPaint(map, id, prop, value);
+  }
+}
+
+function syncNaturePaint(map: ThemeableMap, activeNaturePaint: PaintEntry[]) {
+  const originalPaint = getOriginalPaintCache(map);
+
+  // حفظ القيم الأصلية مرة واحدة ثم استعادتها قبل تطبيق لوحة الوضع الحالي
+  for (const [id, prop] of GOVERNORATE_NATURE_PAINT) {
+    if (!map.getLayer(id)) continue;
+
+    const key = `${id}:${prop}`;
+    if (!originalPaint.has(key)) {
+      originalPaint.set(key, map.getPaintProperty(id, prop) ?? null);
+    }
+
+    safeSetPaint(map, id, prop, originalPaint.get(key));
+  }
+
+  for (const [id, prop, color] of activeNaturePaint) {
+    safeSetPaint(map, id, prop, color);
+  }
+}
+
+/**
+ * دالة تطبيق النمط اللوني على الخريطة مباشرة وفورياً باستخدام WebGL paint properties
+ */
 export function applyThemeToMap(
- map: ThemeableMap | null | undefined,
+  map: ThemeableMap | null | undefined,
   themeKey: ThemeKey,
   colorMode: MapColorMode = 'light',
 ) {
@@ -197,152 +345,65 @@ export function applyThemeToMap(
   const theme = THEMES[themeKey];
   if (!theme) return;
 
-  const colors = colorMode === 'dark' ? darkMapColors : theme.colors;
-
-  // حفظ ألوان الطبيعة الأصلية مرة واحدة حتى نستطيع استعادتها.
-  let originalPaint = originalNaturePaint.get(map);
-
-  if (!originalPaint) {
-    originalPaint = new Map();
-    originalNaturePaint.set(map, originalPaint);
-  }
-
+  const colors = colorMode === 'dark' ? DARK_MAP_COLORS : theme.colors;
   const activeNaturePaint =
     colorMode === 'dark'
-      ? darkNaturePaint
+      ? DARK_NATURE_PAINT
       : themeKey === 'governorate'
-        ? governoratePaint
+        ? GOVERNORATE_NATURE_PAINT
         : [];
 
-  // حفظ القيم الأصلية لكل طبقة قبل تعديلها.
-  const allNaturePaint = [...governoratePaint, ...darkNaturePaint];
-
-  allNaturePaint.forEach(([id, prop]) => {
-    if (!map.getLayer(id)) return;
-
-    const key = `${id}:${prop}`;
-
-    if (!originalPaint!.has(key)) {
-      originalPaint!.set(key, map.getPaintProperty(id, prop) ?? null);
-    }
-  });
-
-  // استعادة الألوان الأصلية أولاً، ثم تطبيق لوحة الوضع الحالي.
-  allNaturePaint.forEach(([id, prop]) => {
-    if (!map.getLayer(id)) return;
-
-    const key = `${id}:${prop}`;
-
-    if (originalPaint!.has(key)) {
-      map.setPaintProperty(id, prop, originalPaint!.get(key));
-    }
-  });
-
-  activeNaturePaint.forEach(([id, prop, color]) => {
-    if (!map.getLayer(id)) return;
-
-    map.setPaintProperty(id, prop, color);
-  });
-
-const safeSetPaint = (layerId: string, prop: string, value: unknown) => {
-    try {
-      if (map.getLayer(layerId)) {
-        map.setPaintProperty(layerId, prop, value);
-      }
-    } catch {
-      // طبقة اختيارية غير متوفرة
-    }
-  };
+  syncNaturePaint(map, activeNaturePaint);
 
   // 1. خلفية الخريطة
-  safeSetPaint('background', 'background-color', colors.background);
+  safeSetPaint(map, 'background', 'background-color', colors.background);
 
   // 2. الكتل المعمارية والأبنية
-  safeSetPaint('building', 'fill-color', colors.building);
-  safeSetPaint('building', 'fill-outline-color', colors.buildingOutline);
-  safeSetPaint('building-top', 'fill-color', colors.building);
-  safeSetPaint('building-top', 'fill-outline-color', colors.buildingOutline);
+  setLayersPaint(map, BUILDING_LAYERS, 'fill-color', colors.building);
+  setLayersPaint(
+    map,
+    BUILDING_LAYERS,
+    'fill-outline-color',
+    colors.buildingOutline,
+  );
 
   // 3. الأوتوسترادات والطرق السريعة (Motorways & Trunks)
-  const motorwayLayers = [
-    'highway-motorway',
-    'highway-trunk',
-    'tunnel-motorway',
-    'tunnel-trunk-primary',
-    'bridge-motorway',
-    'bridge-trunk-primary',
-    'highway-motorway-link',
-  ];
-  motorwayLayers.forEach((id) => safeSetPaint(id, 'line-color', colors.motorway));
-
-  const motorwayCasings = [
-    'highway-motorway-casing',
-    'highway-trunk-casing',
-    'tunnel-motorway-casing',
-    'tunnel-trunk-primary-casing',
-    'bridge-motorway-casing',
-    'bridge-trunk-primary-casing',
-    'highway-motorway-link-casing',
-  ];
-  motorwayCasings.forEach((id) => safeSetPaint(id, 'line-color', colors.motorwayCasing));
+  setLayersPaint(map, MOTORWAY_LAYERS, 'line-color', colors.motorway);
+  setLayersPaint(
+    map,
+    MOTORWAY_CASING_LAYERS,
+    'line-color',
+    colors.motorwayCasing,
+  );
 
   // 4. الشوارع الرئيسية (Primary)
-  safeSetPaint('highway-primary', 'line-color', colors.primary);
-  safeSetPaint('highway-primary-casing', 'line-color', colors.primaryCasing);
+  setLayersPaint(map, PRIMARY_LAYERS, 'line-color', colors.primary);
+  setLayersPaint(
+    map,
+    PRIMARY_CASING_LAYERS,
+    'line-color',
+    colors.primaryCasing,
+  );
 
   // 5. الشوارع الشريانية والفرعية (Secondary & Tertiary & Links)
-  const secondaryLayers = [
-    'highway-secondary-tertiary',
-    'highway-link',
-    'tunnel-secondary-tertiary',
-    'tunnel-link',
-    'bridge-secondary-tertiary',
-    'bridge-link',
-  ];
-  secondaryLayers.forEach((id) => safeSetPaint(id, 'line-color', colors.secondary));
-
-  const secondaryCasings = [
-    'highway-secondary-tertiary-casing',
-    'highway-link-casing',
-    'tunnel-secondary-tertiary-casing',
-    'tunnel-link-casing',
-    'bridge-secondary-tertiary-casing',
-    'bridge-link-casing',
-  ];
-  secondaryCasings.forEach((id) => safeSetPaint(id, 'line-color', colors.secondaryCasing));
+  setLayersPaint(map, SECONDARY_LAYERS, 'line-color', colors.secondary);
+  setLayersPaint(
+    map,
+    SECONDARY_CASING_LAYERS,
+    'line-color',
+    colors.secondaryCasing,
+  );
 
   // 6. الأزقة وحارات دمشق القديمة (Minor, Service, Path)
-  const minorLayers = [
-    'highway-minor',
-    'highway-path',
-    'tunnel-minor',
-    'tunnel-service-track',
-    'tunnel-path',
-    'bridge-minor',
-    'bridge-path',
-  ];
-  minorLayers.forEach((id) => safeSetPaint(id, 'line-color', colors.minor));
-
-  const minorCasings = [
-    'highway-minor-casing',
-    'tunnel-minor-casing',
-    'tunnel-service-track-casing',
-    'bridge-minor-casing',
-    'bridge-path-casing',
-  ];
-  minorCasings.forEach((id) => safeSetPaint(id, 'line-color', colors.minorCasing));
+  setLayersPaint(map, MINOR_LAYERS, 'line-color', colors.minor);
+  setLayersPaint(map, MINOR_CASING_LAYERS, 'line-color', colors.minorCasing);
 
   // 7. أسماء الشوارع والساحات (Street Labels)
-  const labelLayers = [
-    'highway-name-major',
-    'highway-name-minor',
-    'highway-name-path',
-  ];
-  labelLayers.forEach((id) => {
-    safeSetPaint(id, 'text-color', colors.text);
-    safeSetPaint(id, 'text-halo-color', colors.halo);
+  for (const id of LABEL_LAYERS) {
+    safeSetPaint(map, id, 'text-color', colors.text);
+    safeSetPaint(map, id, 'text-halo-color', colors.halo);
     if (colorMode === 'dark' || themeKey !== 'governorate') {
-  safeSetPaint(id, 'text-halo-width', 2.0);
-}
-  });
+      safeSetPaint(map, id, 'text-halo-width', 2.0);
+    }
+  }
 }

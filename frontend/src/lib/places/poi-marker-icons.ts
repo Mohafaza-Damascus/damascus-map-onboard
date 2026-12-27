@@ -11,7 +11,6 @@ import {
   BuildingsIcon,
   BusIcon,
   CastleTurretIcon,
- 
   ChurchIcon,
   CoinsIcon,
   CreditCardIcon,
@@ -24,7 +23,6 @@ import {
   GraduationCapIcon,
   HandshakeIcon,
   HeartbeatIcon,
- 
   IdentificationCardIcon,
   MapPinIcon,
   MaskHappyIcon,
@@ -35,23 +33,34 @@ import {
   PaintBrushIcon,
   PaletteIcon,
   ParkIcon,
- 
   PhoneIcon,
   PillIcon,
   ScalesIcon,
   ScrollIcon,
   ShieldIcon,
   ShoppingBagIcon,
+  SoccerBallIcon,
+  StethoscopeIcon,
   StorefrontIcon,
   TrashIcon,
   TreeEvergreenIcon,
   TreeIcon,
-  SoccerBallIcon,
-  StethoscopeIcon,
-
 } from "@phosphor-icons/react/ssr";
 
-const icons: Record<string, typeof MapPinIcon> = {
+const DEFAULT_ICON_NAME = "map-pin";
+const PIN_PIXEL_RATIO = 2;
+const PIN_VARIANTS = [false, true] as const;
+
+const INVALID_ID_CHARS_REGEX = /[^a-z0-9-]/g;
+const SVG_OPEN_TAG_REGEX = /^<svg[^>]*>/;
+const SVG_CLOSE_TAG_REGEX = /<\/svg>$/;
+
+const PIN_COLORS = {
+  default: { fill: "#c8a76a", icon: "#064239" },
+  hovered: { fill: "#064239", icon: "#c8a76a" },
+} as const;
+
+const ICON_MAP: Record<string, typeof MapPinIcon> = {
   book: BookOpenIcon,
   coins: CoinsIcon,
   "graduation-cap": GraduationCapIcon,
@@ -102,7 +111,7 @@ const icons: Record<string, typeof MapPinIcon> = {
   paintbrush: PaintBrushIcon,
 };
 
-const boldIcons = new Set([
+const BOLD_ICONS = new Set([
   "handshake",
   "network",
   "route",
@@ -113,7 +122,7 @@ const boldIcons = new Set([
   "paintbrush",
 ]);
 
-const subcategoryIcons: Record<string, string> = {
+const SUBCATEGORY_ICON_MAP: Record<string, string> = {
   "citizen-service-centers": "handshake",
   "municipality-buildings": "building-2",
   municipalities: "building",
@@ -161,74 +170,120 @@ const subcategoryIcons: Record<string, string> = {
   "fine-arts": "palette",
 };
 
+type PendingImageLoadsMap = Map<string, Promise<void>>;
+
+const imageLoads = new WeakMap<MapLibreMap, PendingImageLoadsMap>();
+
+function getOwnValue<V>(
+  record: Record<string, V>,
+  key: string,
+): V | undefined {
+  return Object.prototype.hasOwnProperty.call(record, key)
+    ? record[key]
+    : undefined;
+}
+
+function getPendingImageLoads(map: MapLibreMap): PendingImageLoadsMap {
+  const existing = imageLoads.get(map);
+  if (existing) return existing;
+
+  const pending: PendingImageLoadsMap = new Map();
+  imageLoads.set(map, pending);
+  return pending;
+}
+
+function loadPoiPinImage(
+  map: MapLibreMap,
+  iconName: string,
+  hovered: boolean,
+  pending: PendingImageLoadsMap,
+): Promise<void> {
+  const id = getPoiPinImageId(iconName, hovered);
+  if (map.hasImage(id)) return Promise.resolve();
+
+  const existing = pending.get(id);
+  if (existing) return existing;
+
+  const svg = createPoiPinSvg(iconName, hovered);
+  const promise = new Promise<void>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        if (!map.hasImage(id)) {
+          map.addImage(id, image, { pixelRatio: PIN_PIXEL_RATIO });
+        }
+        resolve();
+      } catch (error) {
+        reject(error);
+      }
+    };
+    image.onerror = () =>
+      reject(new Error(`Could not create map icon: ${iconName}`));
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }).finally(() => {
+    pending.delete(id);
+  });
+
+  pending.set(id, promise);
+  return promise;
+}
+
 export function getSubcategoryPinIcon(
   slug: unknown,
   icon: unknown,
   categoryIcon: unknown,
 ): string {
   const supplied = typeof icon === "string" ? icon.trim().toLowerCase() : "";
-  if (supplied && supplied !== categoryIcon && icons[supplied]) return supplied;
-  return subcategoryIcons[String(slug)] || "map-pin";
+  if (
+    supplied &&
+    supplied !== categoryIcon &&
+    getOwnValue(ICON_MAP, supplied)
+  ) {
+    return supplied;
+  }
+  return getOwnValue(SUBCATEGORY_ICON_MAP, String(slug)) || DEFAULT_ICON_NAME;
 }
-
-const imageLoads = new WeakMap<object, Map<string, Promise<void>>>();
 
 export function getPoiPinImageId(icon: unknown, hovered = false): string {
   const name =
-    typeof icon === "string" && icon ? icon.toLowerCase() : "map-pin";
-  return `poi-pin-${name.replace(/[^a-z0-9-]/g, "-")}${hovered ? '-hover' : ''}`;
+    typeof icon === "string" && icon ? icon.toLowerCase() : DEFAULT_ICON_NAME;
+  return `poi-pin-${name.replace(INVALID_ID_CHARS_REGEX, "-")}${hovered ? "-hover" : ""}`;
 }
 
 export function createPoiPinSvg(iconName: string, hovered = false): string {
   const name = iconName.toLowerCase();
-  const Icon = icons[name] ?? MapPinIcon;
+  const Icon = getOwnValue(ICON_MAP, name) ?? MapPinIcon;
+  const colors = hovered ? PIN_COLORS.hovered : PIN_COLORS.default;
   const iconSvg = renderToStaticMarkup(
     createElement(Icon, {
       size: 256,
-      weight: boldIcons.has(name) ? "bold" : "fill",
+      weight: BOLD_ICONS.has(name) ? "bold" : "fill",
     }),
   );
-  const iconPaths = iconSvg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="136" viewBox="0 0 56 68"><path d="M28 2C13.7 2 2 13.7 2 28c0 18.3 26 38 26 38s26-19.7 26-38C54 13.7 42.3 2 28 2Z" fill="${hovered ? '#064239' : '#c8a76a'}" stroke="#fff" stroke-width="3"/><svg x="15" y="12" width="26" height="26" viewBox="0 0 256 256" fill="${hovered ? '#c8a76a' : '#064239'}">${iconPaths}</svg></svg>`;
+  const iconPaths = iconSvg
+    .replace(SVG_OPEN_TAG_REGEX, "")
+    .replace(SVG_CLOSE_TAG_REGEX, "");
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="136" viewBox="0 0 56 68"><path d="M28 2C13.7 2 2 13.7 2 28c0 18.3 26 38 26 38s26-19.7 26-38C54 13.7 42.3 2 28 2Z" fill="${colors.fill}" stroke="#fff" stroke-width="3"/><svg x="15" y="12" width="26" height="26" viewBox="0 0 256 256" fill="${colors.icon}">${iconPaths}</svg></svg>`;
 }
 
 export function registerPoiPinIcons(
   map: MapLibreMap,
   iconNames: unknown[],
 ): Promise<void> {
-  let pending = imageLoads.get(map);
-  if (!pending) {
-    pending = new Map();
-    imageLoads.set(map, pending);
+  const pending = getPendingImageLoads(map);
+  const uniqueNames = new Set(
+    iconNames.map((name) =>
+      typeof name === "string" ? name : DEFAULT_ICON_NAME,
+    ),
+  );
+
+  const tasks: Promise<void>[] = [];
+  for (const iconName of uniqueNames) {
+    for (const hovered of PIN_VARIANTS) {
+      tasks.push(loadPoiPinImage(map, iconName, hovered, pending));
+    }
   }
 
-  return Promise.all(
-    [
-      ...new Set(
-        iconNames.map((name) => (typeof name === "string" ? name : "map-pin")),
-      ),
-    ].flatMap((iconName) => [false, true].map((hovered) => {
-      const id = getPoiPinImageId(iconName, hovered);
-      if (map.hasImage(id)) return Promise.resolve();
-      const existing = pending!.get(id);
-      if (existing) return existing;
-
-      const promise = new Promise<void>((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => {
-          try {
-            if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: 2 });
-            resolve();
-          } catch (error) {
-            reject(error);
-          }
-        };
-        image.onerror = () =>
-          reject(new Error(`Could not create map icon: ${iconName}`));
-        image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(createPoiPinSvg(iconName, hovered))}`;
-      }).finally(() => pending!.delete(id));
-      pending.set(id, promise);
-      return promise;
-    })),
-  ).then(() => undefined);
+  return Promise.all(tasks).then(() => undefined);
 }

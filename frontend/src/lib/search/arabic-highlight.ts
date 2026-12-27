@@ -7,24 +7,44 @@ const RIGHT_JOINING_ARABIC = new Set([
   "ا", "أ", "إ", "آ", "ٱ", "د", "ذ", "ر", "ز", "و", "ؤ", "ى",
 ]);
 
-function isArabicConnectingPair(c1: string, c2: string): boolean {
-  if (!c1 || !c2) return false;
-  const c1ConnectsForward = DUAL_JOINING_ARABIC.has(c1);
-  const c2ConnectsBackward =
-    DUAL_JOINING_ARABIC.has(c2) || RIGHT_JOINING_ARABIC.has(c2);
-  return c1ConnectsForward && c2ConnectsBackward;
+const BIDI_CONTROL_REGEX = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g;
+const ARABIC_DIACRITICS_REGEX = /[\u064B-\u065F\u0670\u0640]/g;
+const ALEF_VARIANTS_REGEX = /[أإآٱ]/g;
+const TEH_MARBUTA_REGEX = /ة/g;
+const ALEF_MAKSURA_REGEX = /ى/g;
+const ARABIC_INDIC_DIGITS_REGEX = /[٠-٩]/g;
+const EXTENDED_ARABIC_DIGITS_REGEX = /[۰-۹]/g;
+const WHITESPACE_REGEX = /\s+/g;
+
+const ARABIC_INDIC_ZERO_CODE = 0x0660;
+const EXTENDED_ARABIC_ZERO_CODE = 0x06f0;
+
+const toAsciiDigit = (zeroCode: number) => (digit: string) =>
+  String(digit.charCodeAt(0) - zeroCode);
+
+function isArabicConnectingPair(firstChar: string, secondChar: string): boolean {
+  if (!firstChar || !secondChar) return false;
+
+  const firstConnectsForward = DUAL_JOINING_ARABIC.has(firstChar);
+  const secondConnectsBackward =
+    DUAL_JOINING_ARABIC.has(secondChar) || RIGHT_JOINING_ARABIC.has(secondChar);
+
+  return firstConnectsForward && secondConnectsBackward;
 }
 
-export function normalizeForMatch(s: string): string {
-  return s
-    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, "")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/\s+/g, " ")
+export function normalizeForMatch(value: string): string {
+  return value
+    .replace(BIDI_CONTROL_REGEX, "")
+    .replace(ARABIC_DIACRITICS_REGEX, "")
+    .replace(ALEF_VARIANTS_REGEX, "ا")
+    .replace(TEH_MARBUTA_REGEX, "ه")
+    .replace(ALEF_MAKSURA_REGEX, "ي")
+    .replace(ARABIC_INDIC_DIGITS_REGEX, toAsciiDigit(ARABIC_INDIC_ZERO_CODE))
+    .replace(
+      EXTENDED_ARABIC_DIGITS_REGEX,
+      toAsciiDigit(EXTENDED_ARABIC_ZERO_CODE),
+    )
+    .replace(WHITESPACE_REGEX, " ")
     .toLowerCase();
 }
 
@@ -41,28 +61,28 @@ export function getHighlightMatchParts(
   text: string,
   query: string,
 ): HighlightMatchParts | null {
-  if (!text || !query.trim()) return null;
+  const trimmedQuery = query.trim();
+  if (!text || !trimmedQuery) return null;
 
-  const normText = normalizeForMatch(text);
-  const normQ = normalizeForMatch(query.trim());
+  const normalizedText = normalizeForMatch(text);
+  const normalizedQuery = normalizeForMatch(trimmedQuery);
+  if (!normalizedQuery) return null;
 
-  let index = normText.indexOf(normQ);
-  let matchLen = normQ.length;
+  let matchStart = normalizedText.indexOf(normalizedQuery);
+  let matchLength = normalizedQuery.length;
 
-  if (index === -1) {
-    const noSpaceQ = normQ.replace(/\s+/g, "");
-    const noSpaceText = normText.replace(/\s+/g, "");
-    const nsIdx = noSpaceText.indexOf(noSpaceQ);
-    if (nsIdx !== -1) {
-      index = 0;
-      matchLen = text.length;
+  if (matchStart === -1) {
+    const compactQuery = normalizedQuery.replace(WHITESPACE_REGEX, "");
+    const compactText = normalizedText.replace(WHITESPACE_REGEX, "");
+    if (compactText.includes(compactQuery)) {
+      matchStart = 0;
+      matchLength = text.length;
     }
   }
 
-  if (index === -1) return null;
+  if (matchStart === -1) return null;
 
-  const matchStart = index;
-  const matchEnd = Math.min(text.length, index + matchLen);
+  const matchEnd = Math.min(text.length, matchStart + matchLength);
   const connectsLeft =
     matchStart > 0 &&
     isArabicConnectingPair(text[matchStart - 1], text[matchStart]);

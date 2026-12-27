@@ -2,6 +2,9 @@
 
 import { Landmark, X, ChevronLeft } from "lucide-react";
 
+const ADMIN_LEVEL_MUNICIPALITY = 9;
+const ADMIN_LEVEL_NEIGHBORHOOD = 10;
+
 export interface AdminAreaProperties {
   id: number;
   name_ar: string;
@@ -28,6 +31,11 @@ export default function AdminAreaCard({
   onResetToMunicipality,
   onSelectNeighborhood,
 }: AdminAreaCardProps) {
+  const isMunicipality = area.level === ADMIN_LEVEL_MUNICIPALITY;
+  const isNeighborhood = area.level === ADMIN_LEVEL_NEIGHBORHOOD;
+  const levelLabel = isMunicipality ? "بلدية / دائرة خدمية" : "حي سكني";
+  const hasChildNeighborhoods = isMunicipality && childNeighborhoods.length > 0;
+
   return (
     <div
       className="fixed sm:absolute top-1/2 -translate-y-1/2 inset-x-3 sm:inset-x-auto sm:left-4 z-20 sm:w-84 max-h-[80vh] overflow-y-auto bg-[#fdfbf7]/95 dark:bg-zinc-900/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 shadow-2xl border border-[#064239]/20 dark:border-white/10 animate-in fade-in duration-200 pb-safe"
@@ -41,7 +49,7 @@ export default function AdminAreaCard({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#064239]/10 text-[#064239] dark:bg-emerald-950/60 dark:text-emerald-300">
-                {area.level === 9 ? "بلدية / دائرة خدمية" : "حي سكني"}
+                {levelLabel}
               </span>
               <span className="text-[11px] text-zinc-400 font-mono">
                 #{area.code}
@@ -68,7 +76,7 @@ export default function AdminAreaCard({
       </div>
 
       <div className="space-y-2 text-xs bg-[#f7f4ed] dark:bg-zinc-800/60 p-3 rounded-2xl border border-[#064239]/10 text-zinc-600 dark:text-zinc-300">
-        {area.level === 10 && area.parent_name_ar && (
+        {isNeighborhood && area.parent_name_ar && (
           <div className="flex items-center justify-between py-1 border-b border-black/5 dark:border-white/5">
             <span className="text-zinc-500 dark:text-zinc-400">
               البلدية التابع لها:
@@ -99,7 +107,7 @@ export default function AdminAreaCard({
         </div>
 
         {/* في حال اختيار بلدية: عرض أحيائها كأزرار تفاعلية سريعة */}
-        {area.level === 9 && childNeighborhoods.length > 0 && (
+        {hasChildNeighborhoods && (
           <div className="pt-2 border-t border-black/5 dark:border-white/5 space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
               <span>الأحياء التابعة ({childNeighborhoods.length}):</span>
@@ -108,14 +116,14 @@ export default function AdminAreaCard({
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto no-scrollbar py-0.5">
-              {childNeighborhoods.map((n) => (
+              {childNeighborhoods.map((neighborhood) => (
                 <button
-                  key={n.id}
+                  key={neighborhood.id}
                   type="button"
-                  onClick={() => onSelectNeighborhood(n)}
+                  onClick={() => onSelectNeighborhood(neighborhood)}
                   className="px-2 py-0.5 text-[11px] rounded-lg bg-white dark:bg-zinc-800 border border-black/10 dark:border-white/10 hover:border-[#064239] dark:hover:border-emerald-400 hover:text-[#064239] dark:hover:text-emerald-300 font-bold transition-all shadow-2xs cursor-pointer active:scale-95"
                 >
-                  {n.name_ar}
+                  {neighborhood.name_ar}
                 </button>
               ))}
             </div>
@@ -123,7 +131,7 @@ export default function AdminAreaCard({
         )}
 
         {/* في حال اختيار حي: زر العودة السريعة للبلدية الحاضنة */}
-        {area.level === 10 && (
+        {isNeighborhood && (
           <div className="pt-2 border-t border-black/5 dark:border-white/5">
             <button
               type="button"

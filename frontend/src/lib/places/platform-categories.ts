@@ -1,6 +1,13 @@
 import type { CategoryInfo } from '@/components/map/LayersPanel';
 
-export const PLATFORM_CATEGORIES: CategoryInfo[] = [
+type PlatformCategorySeed = readonly [
+  slug: string,
+  name_ar: string,
+  name_en: string,
+  icon: string,
+];
+
+const PLATFORM_CATEGORY_SEEDS: readonly PlatformCategorySeed[] = [
   ['damascus-governorate', 'مباني محافظة دمشق', 'Damascus Governorate Buildings', 'landmark'],
   ['government', 'مباني حكومية', 'Government Buildings', 'landmark'],
   ['economy', 'اقتصاد', 'Economy', 'coins'],
@@ -9,17 +16,57 @@ export const PLATFORM_CATEGORIES: CategoryInfo[] = [
   ['education', 'تربية وتعليم', 'Education', 'graduation-cap'],
   ['religious', 'دور العبادة', 'Places of Worship', 'moon'],
   ['healthcare', 'صحة', 'Healthcare', 'hospital'],
-].map(([slug, name_ar, name_en, icon], index) => ({
-  id: -(index + 1), slug, name_ar, name_en, icon, sort_order: index + 1, places_count: 0, subcategories: [],
-}));
+];
 
-export function mergePlatformCategories(categories: CategoryInfo[]): CategoryInfo[] {
-  const main = PLATFORM_CATEGORIES.map(category => ({
-    ...category,
-    ...categories.find(existing => existing.slug === category.slug),
-    name_ar: category.name_ar,
-  }));
+export const PLATFORM_CATEGORIES: CategoryInfo[] = PLATFORM_CATEGORY_SEEDS.map(
+  ([slug, name_ar, name_en, icon], index) => ({
+    id: -(index + 1),
+    slug,
+    name_ar,
+    name_en,
+    icon,
+    sort_order: index + 1,
+    places_count: 0,
+    subcategories: [],
+  }),
+);
+
+const PLATFORM_CATEGORY_SLUGS = new Set(
+  PLATFORM_CATEGORIES.map((category) => category.slug),
+);
+
+function indexFirstBySlug(
+  categories: CategoryInfo[],
+): Map<string, CategoryInfo> {
+  const bySlug = new Map<string, CategoryInfo>();
+  for (const category of categories) {
+    if (!bySlug.has(category.slug)) {
+      bySlug.set(category.slug, category);
+    }
+  }
+  return bySlug;
+}
+
+function compareCategories(a: CategoryInfo, b: CategoryInfo): number {
+  return (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id;
+}
+
+export function mergePlatformCategories(
+  categories: CategoryInfo[],
+): CategoryInfo[] {
+  const existingBySlug = indexFirstBySlug(categories);
+
+  const main = PLATFORM_CATEGORIES.map((category) => {
+    const existing = existingBySlug.get(category.slug);
+    return existing
+      ? { ...category, ...existing, name_ar: category.name_ar }
+      : { ...category };
+  });
+
   // Keep existing categories (including holy sites) accessible without reclassifying places.
-  return [...main, ...categories.filter(category => !main.some(item => item.slug === category.slug))]
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
+  const extra = categories.filter(
+    (category) => !PLATFORM_CATEGORY_SLUGS.has(category.slug),
+  );
+
+  return [...main, ...extra].sort(compareCategories);
 }

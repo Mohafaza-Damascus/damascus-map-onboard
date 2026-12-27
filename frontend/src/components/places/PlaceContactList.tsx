@@ -19,152 +19,213 @@ interface PlaceContactListProps {
   contact: PlaceDetailData["contact"];
 }
 
-export default function PlaceContactList({ contact }: PlaceContactListProps) {
-  const hasAnyContact = Boolean(
-    contact?.phone ||
-      contact?.mobile ||
-      contact?.short_number ||
-      contact?.whatsapp ||
-      contact?.email ||
-      contact?.website ||
-      (contact?.social_media && Object.keys(contact.social_media).length > 0),
-  );
+type ContactRowVariant = "default" | "amber" | "emerald";
 
-  if (!hasAnyContact) return null;
+interface ContactItem {
+  key: string;
+  href: string;
+  Icon: typeof Phone;
+  iconClassName: string;
+  label?: string;
+  value: string;
+  valueDir?: "ltr";
+  valueClassName?: string;
+  actionLabel?: string;
+  variant: ContactRowVariant;
+  external?: boolean;
+}
+
+const DEFAULT_ICON_CLASS = "w-4 h-4 text-[#064239] dark:text-emerald-400";
+const EXTERNAL_LINK_PROPS = {
+  target: "_blank",
+  rel: "noopener noreferrer",
+} as const;
+
+const ROW_VARIANT_STYLES: Record<
+  ContactRowVariant,
+  { row: string; label: string; action: string }
+> = {
+  default: {
+    row: "flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 hover:border-[#064239]/30 transition-all text-xs font-bold text-[#064239] dark:text-zinc-200",
+    label: "text-[11px] font-medium text-zinc-400",
+    action: "text-[11px] text-[#c8a76a] font-semibold",
+  },
+  amber: {
+    row: "flex items-center justify-between p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 hover:border-amber-400 transition-all text-xs font-bold text-amber-900 dark:text-amber-200",
+    label: "text-[11px] font-medium text-zinc-600 dark:text-zinc-400",
+    action:
+      "text-[11px] bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-0.5 rounded-md font-semibold transition-colors",
+  },
+  emerald: {
+    row: "flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 hover:border-emerald-400 transition-all text-xs font-bold text-emerald-800 dark:text-emerald-200",
+    label: "text-[11px] font-medium text-zinc-600 dark:text-zinc-400",
+    action:
+      "text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded-md font-semibold transition-colors",
+  },
+};
+
+function buildContactItems(
+  contact: PlaceDetailData["contact"],
+): ContactItem[] {
+  if (!contact) return [];
+
+  const items: ContactItem[] = [];
+
+  if (contact.short_number) {
+    items.push({
+      key: "short_number",
+      href: `tel:${contact.short_number}`,
+      Icon: Hash,
+      iconClassName: "w-4 h-4 text-amber-600",
+      label: "الرقم المختصر:",
+      value: contact.short_number,
+      valueDir: "ltr",
+      valueClassName: "font-black text-sm tracking-wide",
+      actionLabel: "اتصال سريع",
+      variant: "amber",
+    });
+  }
+
+  if (contact.phone) {
+    items.push({
+      key: "phone",
+      href: `tel:${contact.phone}`,
+      Icon: Phone,
+      iconClassName: DEFAULT_ICON_CLASS,
+      label: "هاتف ثابت:",
+      value: contact.phone,
+      valueDir: "ltr",
+      actionLabel: "اتصال",
+      variant: "default",
+    });
+  }
+
+  if (contact.mobile) {
+    items.push({
+      key: "mobile",
+      href: `tel:${contact.mobile}`,
+      Icon: Smartphone,
+      iconClassName: DEFAULT_ICON_CLASS,
+      label: "موبايل:",
+      value: contact.mobile,
+      valueDir: "ltr",
+      actionLabel: "اتصال",
+      variant: "default",
+    });
+  }
+
+  if (contact.whatsapp) {
+    items.push({
+      key: "whatsapp",
+      href: formatWhatsAppUrl(contact.whatsapp),
+      Icon: MessageCircle,
+      iconClassName: "w-4 h-4 text-emerald-600",
+      label: "واتساب:",
+      value: contact.whatsapp,
+      valueDir: "ltr",
+      actionLabel: "مراسلة",
+      variant: "emerald",
+      external: true,
+    });
+  }
+
+  if (contact.email) {
+    items.push({
+      key: "email",
+      href: `mailto:${contact.email}`,
+      Icon: Mail,
+      iconClassName: DEFAULT_ICON_CLASS,
+      label: "البريد:",
+      value: contact.email,
+      valueDir: "ltr",
+      valueClassName: "truncate max-w-[180px]",
+      actionLabel: "إرسال",
+      variant: "default",
+    });
+  }
+
+  if (contact.website) {
+    items.push({
+      key: "website",
+      href: formatWebsiteUrl(contact.website),
+      Icon: Globe,
+      iconClassName: DEFAULT_ICON_CLASS,
+      value: contact.website,
+      valueClassName: "truncate max-w-[200px]",
+      variant: "default",
+      external: true,
+    });
+  }
+
+  return items;
+}
+
+function ContactRow({ item }: { item: ContactItem }) {
+  const { Icon, variant } = item;
+  const styles = ROW_VARIANT_STYLES[variant];
+  const linkProps = item.external ? EXTERNAL_LINK_PROPS : undefined;
+
+  return (
+    <a href={item.href} {...linkProps} className={styles.row}>
+      <div className="flex items-center gap-2">
+        <Icon className={item.iconClassName} />
+        {item.label && <span className={styles.label}>{item.label}</span>}
+        <span dir={item.valueDir} className={item.valueClassName}>
+          {item.value}
+        </span>
+      </div>
+      {item.actionLabel ? (
+        <span className={styles.action}>{item.actionLabel}</span>
+      ) : (
+        <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
+      )}
+    </a>
+  );
+}
+
+function SocialMediaLinks({ entries }: { entries: Array<[string, unknown]> }) {
+  return (
+    <div className="p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 space-y-1.5">
+      <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 block">
+        منصات التواصل الاجتماعي:
+      </span>
+      <div className="flex flex-wrap gap-1.5">
+        {entries.map(([network, url]) => (
+          <a
+            key={network}
+            href={formatWebsiteUrl(String(url))}
+            {...EXTERNAL_LINK_PROPS}
+            className="text-[10px] px-2 py-0.5 rounded-md bg-[#f7f4ed] dark:bg-zinc-700 text-[#064239] dark:text-zinc-200 font-bold hover:bg-[#edebe0] transition-all flex items-center gap-1"
+          >
+            <span>{network}</span>
+            <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function PlaceContactList({ contact }: PlaceContactListProps) {
+  const contactItems = buildContactItems(contact);
+  const socialEntries =
+    contact?.social_media && typeof contact.social_media === "object"
+      ? Object.entries(contact.social_media)
+      : [];
+
+  if (contactItems.length === 0 && socialEntries.length === 0) return null;
 
   return (
     <div className="space-y-2">
       <h4 className="text-[11px] font-extrabold text-zinc-400 uppercase tracking-wider px-1">
         طرق التواصل المعتمدة
       </h4>
-      {contact?.short_number && (
-        <a
-          href={`tel:${contact.short_number}`}
-          className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 hover:border-amber-400 transition-all text-xs font-bold text-amber-900 dark:text-amber-200"
-        >
-          <div className="flex items-center gap-2">
-            <Hash className="w-4 h-4 text-amber-600" />
-            <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-              الرقم المختصر:
-            </span>
-            <span dir="ltr" className="font-black text-sm tracking-wide">
-              {contact.short_number}
-            </span>
-          </div>
-          <span className="text-[11px] bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-0.5 rounded-md font-semibold transition-colors">
-            اتصال سريع
-          </span>
-        </a>
-      )}
-      {contact?.phone && (
-        <a
-          href={`tel:${contact.phone}`}
-          className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 hover:border-[#064239]/30 transition-all text-xs font-bold text-[#064239] dark:text-zinc-200"
-        >
-          <div className="flex items-center gap-2">
-            <Phone className="w-4 h-4 text-[#064239] dark:text-emerald-400" />
-            <span className="text-[11px] font-medium text-zinc-400">
-              هاتف ثابت:
-            </span>
-            <span dir="ltr">{contact.phone}</span>
-          </div>
-          <span className="text-[11px] text-[#c8a76a] font-semibold">
-            اتصال
-          </span>
-        </a>
-      )}
-      {contact?.mobile && (
-        <a
-          href={`tel:${contact.mobile}`}
-          className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 hover:border-[#064239]/30 transition-all text-xs font-bold text-[#064239] dark:text-zinc-200"
-        >
-          <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-[#064239] dark:text-emerald-400" />
-            <span className="text-[11px] font-medium text-zinc-400">
-              موبايل:
-            </span>
-            <span dir="ltr">{contact.mobile}</span>
-          </div>
-          <span className="text-[11px] text-[#c8a76a] font-semibold">
-            اتصال
-          </span>
-        </a>
-      )}
-      {contact?.whatsapp && (
-        <a
-          href={formatWhatsAppUrl(contact.whatsapp)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 hover:border-emerald-400 transition-all text-xs font-bold text-emerald-800 dark:text-emerald-200"
-        >
-          <div className="flex items-center gap-2">
-            <MessageCircle className="w-4 h-4 text-emerald-600" />
-            <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-              واتساب:
-            </span>
-            <span dir="ltr">{contact.whatsapp}</span>
-          </div>
-          <span className="text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-0.5 rounded-md font-semibold transition-colors">
-            مراسلة
-          </span>
-        </a>
-      )}
-      {contact?.email && (
-        <a
-          href={`mailto:${contact.email}`}
-          className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 hover:border-[#064239]/30 transition-all text-xs font-bold text-[#064239] dark:text-zinc-200"
-        >
-          <div className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-[#064239] dark:text-emerald-400" />
-            <span className="text-[11px] font-medium text-zinc-400">
-              البريد:
-            </span>
-            <span dir="ltr" className="truncate max-w-[180px]">
-              {contact.email}
-            </span>
-          </div>
-          <span className="text-[11px] text-[#c8a76a] font-semibold">
-            إرسال
-          </span>
-        </a>
-      )}
-      {contact?.website && (
-        <a
-          href={formatWebsiteUrl(contact.website)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 hover:border-[#064239]/30 transition-all text-xs font-bold text-[#064239] dark:text-zinc-200"
-        >
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#064239] dark:text-emerald-400" />
-            <span className="truncate max-w-[200px]">{contact.website}</span>
-          </div>
-          <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
-        </a>
-      )}
-      {contact?.social_media &&
-        typeof contact.social_media === "object" &&
-        Object.keys(contact.social_media).length > 0 && (
-          <div className="p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 space-y-1.5">
-            <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 block">
-              منصات التواصل الاجتماعي:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {Object.entries(contact.social_media).map(([network, url]) => (
-                <a
-                  key={network}
-                  href={formatWebsiteUrl(String(url))}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[10px] px-2 py-0.5 rounded-md bg-[#f7f4ed] dark:bg-zinc-700 text-[#064239] dark:text-zinc-200 font-bold hover:bg-[#edebe0] transition-all flex items-center gap-1"
-                >
-                  <span>{network}</span>
-                  <ExternalLink className="w-2.5 h-2.5 opacity-60" />
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
+
+      {contactItems.map((item) => (
+        <ContactRow key={item.key} item={item} />
+      ))}
+
+      {socialEntries.length > 0 && <SocialMediaLinks entries={socialEntries} />}
     </div>
   );
 }

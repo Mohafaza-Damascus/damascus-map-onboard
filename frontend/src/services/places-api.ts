@@ -7,38 +7,61 @@ export interface PlaceSector {
   label: string;
 }
 
-export async function fetchPlaceDetail(
-  placeId: number,
-  signal?: AbortSignal,
-): Promise<PlaceDetailData | null> {
-  const res = await fetch(`${getApiBaseUrl()}/places/${placeId}/`, { signal });
-  if (!res.ok) return null;
-  return (await res.json()) as PlaceDetailData;
+export interface PlacesGeoJSONParams {
+  categories: string[];
+  bbox: [number, number, number, number];
+  subcategories?: string[];
+  limit?: number;
 }
 
-export async function fetchPlacesGeoJSON(
-  params: {
-    categories: string[];
-    bbox: [number, number, number, number];
-    subcategories?: string[];
-    limit?: number;
-  },
-  signal?: AbortSignal,
-): Promise<PoiGeoJSON | null> {
+const DEFAULT_GEOJSON_LIMIT = 5000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+async function fetchJsonObject<T>(
+  url: string,
+  init?: RequestInit,
+): Promise<T | null> {
+  const res = await fetch(url, init);
+  if (!res.ok) return null;
+
+  const payload: unknown = await res.json();
+  return isRecord(payload) ? (payload as unknown as T) : null;
+}
+
+function buildPlacesGeoJSONUrl(params: PlacesGeoJSONParams): string {
   const query = new URLSearchParams({
     categories: params.categories.join(","),
-    limit: String(params.limit ?? 5000),
+    limit: String(params.limit ?? DEFAULT_GEOJSON_LIMIT),
     bbox: params.bbox.join(","),
   });
   if (params.subcategories?.length) {
     query.set("subcategories", params.subcategories.join(","));
   }
-  const res = await fetch(`${getApiBaseUrl()}/places/geojson/?${query}`, {
+
+  return `${getApiBaseUrl()}/places/geojson/?${query.toString()}`;
+}
+
+export function fetchPlaceDetail(
+  placeId: number,
+  signal?: AbortSignal,
+): Promise<PlaceDetailData | null> {
+  return fetchJsonObject<PlaceDetailData>(
+    `${getApiBaseUrl()}/places/${placeId}/`,
+    { signal },
+  );
+}
+
+export function fetchPlacesGeoJSON(
+  params: PlacesGeoJSONParams,
+  signal?: AbortSignal,
+): Promise<PoiGeoJSON | null> {
+  return fetchJsonObject<PoiGeoJSON>(buildPlacesGeoJSONUrl(params), {
     signal,
     cache: "no-store",
   });
-  if (!res.ok) return null;
-  return (await res.json()) as PoiGeoJSON;
 }
 
 export async function fetchPlaceSectors(
@@ -48,12 +71,17 @@ export async function fetchPlaceSectors(
 ): Promise<PlaceSector[]> {
   const query = new URLSearchParams({ subcategory });
   if (category) query.set("category", category);
-  const res = await fetch(`${getApiBaseUrl()}/places/sectors/?${query}`, {
-    signal,
-  });
+
+  const res = await fetch(
+    `${getApiBaseUrl()}/places/sectors/?${query.toString()}`,
+    { signal },
+  );
   if (!res.ok) throw new Error(`Sector request failed: ${res.status}`);
-  const data = await res.json();
-  return Array.isArray(data.results) && data.results.length > 0
-    ? data.results
-    : [];
+
+  const payload: unknown = await res.json();
+  if (!isRecord(payload) || !Array.isArray(payload.results)) {
+    return [];
+  }
+
+  return payload.results as PlaceSector[];
 }

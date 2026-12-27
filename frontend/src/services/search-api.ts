@@ -9,6 +9,13 @@ export type SearchItemType =
   | "street"
   | "bus";
 
+type SearchGroupKey =
+  | "municipalities"
+  | "neighborhoods"
+  | "streets"
+  | "places"
+  | "buses";
+
 export interface SearchResultItem {
   type: SearchItemType;
   id: number;
@@ -25,22 +32,11 @@ export interface SearchResultItem {
   highway_type?: string;
 }
 
-export interface SearchGroupedData {
-  municipalities?: SearchResultItem[];
-  neighborhoods?: SearchResultItem[];
-  streets?: SearchResultItem[];
-  places?: SearchResultItem[];
-  buses?: SearchResultItem[];
-}
+export type SearchGroupedData = Partial<
+  Record<SearchGroupKey, SearchResultItem[]>
+>;
 
-export interface SearchCountsData {
-  all?: number;
-  municipalities?: number;
-  neighborhoods?: number;
-  streets?: number;
-  places?: number;
-  buses?: number;
-}
+export type SearchCountsData = Partial<Record<"all" | SearchGroupKey, number>>;
 
 export interface SearchResponse {
   results: SearchResultItem[];
@@ -48,24 +44,43 @@ export interface SearchResponse {
   counts: SearchCountsData;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function buildSearchUrl(
+  query: string,
+  activeCategorySlug?: string | null,
+): string {
+  const params = new URLSearchParams({ q: query });
+  if (activeCategorySlug) {
+    params.set("category", activeCategorySlug);
+  }
+  return `${getApiBaseUrl()}/search/?${params.toString()}`;
+}
+
 export async function fetchSearchResults(
   query: string,
   activeCategorySlug?: string | null,
   signal?: AbortSignal,
 ): Promise<SearchResponse | null> {
-  const catQuery = activeCategorySlug
-    ? `&category=${encodeURIComponent(activeCategorySlug)}`
-    : "";
-  const res = await fetch(
-    `${getApiBaseUrl()}/search/?q=${encodeURIComponent(query)}${catQuery}`,
-    { signal },
-  );
+  const res = await fetch(buildSearchUrl(query, activeCategorySlug), { signal });
   if (!res.ok) return null;
-  const data = await res.json();
-  const results = Array.isArray(data.results) ? data.results : [];
+
+  const payload: unknown = await res.json();
+  if (!isRecord(payload)) return null;
+
+  const results = Array.isArray(payload.results)
+    ? (payload.results as SearchResultItem[])
+    : [];
+
   return {
     results,
-    grouped: data.grouped || {},
-    counts: data.counts || { all: results.length },
+    grouped: isRecord(payload.grouped)
+      ? (payload.grouped as SearchGroupedData)
+      : {},
+    counts: isRecord(payload.counts)
+      ? (payload.counts as SearchCountsData)
+      : { all: results.length },
   };
 }

@@ -1,25 +1,24 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo, KeyboardEvent } from 'react';
-import { 
-  Search, 
-  X, 
-  MapPin, 
-  Building2, 
-  Bus, 
-  GraduationCap, 
-  Hospital, 
-  Landmark, 
-  Sparkles, 
-  Wrench, 
-  Shield, 
-  Coins, 
+import { useState, useEffect, useRef, useMemo, type KeyboardEvent } from 'react';
+import {
+  Search,
+  X,
+  MapPin,
+  Building2,
+  Bus,
+  GraduationCap,
+  Hospital,
+  Landmark,
+  Sparkles,
+  Wrench,
+  Shield,
+  Coins,
   Navigation,
   Loader2,
   Route,
   Home,
-  Moon
-
+  Moon,
 } from 'lucide-react';
 import {
   fetchSearchResults,
@@ -40,6 +39,116 @@ interface SearchBarProps {
 
 type FilterTabKey = 'all' | 'admin' | 'streets' | 'places' | 'buses';
 
+interface FilterTabItem {
+  key: FilterTabKey;
+  label: string;
+  count: number;
+}
+
+interface IconEntry {
+  Icon: typeof MapPin;
+  className: string;
+}
+
+interface BadgeConfig {
+  label: string;
+  className: string;
+}
+
+const MIN_QUERY_LENGTH = 2;
+const SEARCH_DEBOUNCE_MS = 220;
+const BADGE_BASE_CLASS = 'text-[10px] font-bold px-2 py-0.5 rounded-full';
+
+const DEFAULT_PLACE_ICON: IconEntry = {
+  Icon: Building2,
+  className: 'w-4 h-4 text-[#064239] dark:text-emerald-400',
+};
+
+const TYPE_ICON_MAP: Partial<Record<SearchItemType, IconEntry>> = {
+  municipality: { Icon: Landmark, className: 'w-4 h-4 text-[#c8a76a]' },
+  neighborhood: { Icon: Home, className: 'w-4 h-4 text-[#3a6962]' },
+  street: {
+    Icon: Route,
+    className: 'w-4 h-4 text-[#4338ca] dark:text-indigo-400',
+  },
+  area: { Icon: MapPin, className: 'w-4 h-4 text-[#c8a76a]' },
+  bus: { Icon: Bus, className: 'w-4 h-4 text-[#3a6962]' },
+};
+
+const CATEGORY_ICON_MAP: Record<string, IconEntry> = {
+  healthcare: { Icon: Hospital, className: 'w-4 h-4 text-[#e63946]' },
+  education: { Icon: GraduationCap, className: 'w-4 h-4 text-[#1d3557]' },
+  government: {
+    Icon: Landmark,
+    className: 'w-4 h-4 text-[#064239] dark:text-emerald-400',
+  },
+  religious: { Icon: Moon, className: 'w-4 h-4 text-[#0d9488]' },
+  tourism: { Icon: Sparkles, className: 'w-4 h-4 text-[#c8a76a]' },
+  'public-services': { Icon: Wrench, className: 'w-4 h-4 text-[#457b9d]' },
+  security: {
+    Icon: Shield,
+    className: 'w-4 h-4 text-[#04352e] dark:text-emerald-400',
+  },
+  economy: { Icon: Coins, className: 'w-4 h-4 text-[#2d6a4f]' },
+};
+
+const DEFAULT_BADGE: BadgeConfig = {
+  label: 'منشأة',
+  className:
+    'bg-[#064239]/10 text-[#064239] dark:bg-emerald-950/50 dark:text-emerald-300 border border-[#064239]/15',
+};
+
+const TYPE_BADGE_MAP: Partial<Record<SearchItemType, BadgeConfig>> = {
+  municipality: {
+    label: 'بلدية',
+    className:
+      'bg-[#c8a76a]/20 text-[#8a6827] dark:bg-amber-950/60 dark:text-amber-300 border border-[#c8a76a]/30',
+  },
+  neighborhood: {
+    label: 'حي',
+    className:
+      'bg-[#3a6962]/20 text-[#29514b] dark:bg-teal-950/60 dark:text-teal-300 border border-[#3a6962]/30',
+  },
+  street: {
+    label: 'شارع',
+    className:
+      'bg-indigo-500/15 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-500/25',
+  },
+  bus: {
+    label: 'خط باص',
+    className:
+      'bg-[#3a6962]/15 text-[#3a6962] dark:bg-teal-950/50 dark:text-teal-300 border border-[#3a6962]/20',
+  },
+};
+
+function getResultIcon(item: SearchResultItem) {
+  const typeEntry = Object.prototype.hasOwnProperty.call(TYPE_ICON_MAP, item.type)
+    ? TYPE_ICON_MAP[item.type]
+    : undefined;
+  const categoryEntry =
+    !typeEntry &&
+    item.category_slug &&
+    Object.prototype.hasOwnProperty.call(CATEGORY_ICON_MAP, item.category_slug)
+      ? CATEGORY_ICON_MAP[item.category_slug]
+      : undefined;
+  const { Icon, className } = typeEntry ?? categoryEntry ?? DEFAULT_PLACE_ICON;
+
+  return <Icon className={className} />;
+}
+
+function getResultBadge(item: SearchResultItem) {
+  const badge =
+    (Object.prototype.hasOwnProperty.call(TYPE_BADGE_MAP, item.type)
+      ? TYPE_BADGE_MAP[item.type]
+      : undefined) ?? DEFAULT_BADGE;
+
+  return (
+    <span className={`${BADGE_BASE_CLASS} ${badge.className}`}>
+      {badge.label}
+    </span>
+  );
+}
+
 /**
  * دالة ذكية آمنة لإبراز الكلمات دون كسر اتصال الحروف العربية المتصلة (Ligature-Safe Highlighter)
  */
@@ -48,28 +157,134 @@ function renderHighlightedText(text: string, query: string) {
   if (!parts) return text;
 
   const { before, match, after, connectsLeft, connectsRight, isMidWord } = parts;
+  const leftJoiner = connectsLeft ? '\u200D' : '';
+  const rightJoiner = connectsRight ? '\u200D' : '';
+
   return (
     <>
       {before}
-      {connectsLeft ? '\u200D' : ''}
+      {leftJoiner}
       <span
         className={`text-[#064239] dark:text-emerald-300 font-extrabold bg-[#c8a76a]/25 dark:bg-amber-900/40 rounded-xs ${
           isMidWord ? 'px-0 mx-0 inline' : 'px-0.5'
         }`}
       >
-        {connectsLeft ? '\u200D' : ''}
+        {leftJoiner}
         {match}
-        {connectsRight ? '\u200D' : ''}
+        {rightJoiner}
       </span>
-      {connectsRight ? '\u200D' : ''}
+      {rightJoiner}
       {after}
     </>
   );
 }
-export default function DamasceneSearchBar({ 
+
+interface SearchResultsPanelProps {
+  query: string;
+  filterTabs: FilterTabItem[];
+  activeTab: FilterTabKey;
+  filteredResults: SearchResultItem[];
+  selectedIndex: number;
+  onSelectTab: (tab: FilterTabKey) => void;
+  onHighlightIndex: (index: number) => void;
+  onSelectItem: (item: SearchResultItem) => void;
+}
+
+function SearchResultsPanel({
+  query,
+  filterTabs,
+  activeTab,
+  filteredResults,
+  selectedIndex,
+  onSelectTab,
+  onHighlightIndex,
+  onSelectItem,
+}: SearchResultsPanelProps) {
+  return (
+    <div
+      id="map-search-panel"
+      className="fixed top-[135px] right-[999px] w-[min(360px,calc(100vw-2rem))] bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 overflow-hidden max-h-[65vh] flex flex-col animate-in fade-in slide-in-from-top-2 duration-200"
+      dir="rtl"
+    >
+      {/* تبويبات تصفية النتائج */}
+      <div className="flex items-center gap-1.5 p-2 sm:p-2.5 border-b border-[#064239]/10 bg-[#f7f4ed]/90 dark:bg-zinc-800/80 overflow-x-auto no-scrollbar shrink-0">
+        {filterTabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => onSelectTab(tab.key)}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              activeTab === tab.key
+                ? 'bg-[#064239] text-white shadow-xs'
+                : 'bg-white/70 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
+            }`}
+          >
+            {tab.label} ({tab.count})
+          </button>
+        ))}
+      </div>
+
+      {/* عناصر النتائج */}
+      <div className="search-results-scroll sm:p-2 space-y-1 overflow-y-auto overscroll-contain flex-1">
+        {filteredResults.map((item, idx) => {
+          const isSelected = selectedIndex === idx;
+
+          return (
+            <button
+              key={`${item.type}-${item.id}-${idx}`}
+              type="button"
+              onClick={() => onSelectItem(item)}
+              onMouseEnter={() => onHighlightIndex(idx)}
+              className={`w-full flex items-center justify-between p-2.5 sm:p-3 rounded-xl transition-all text-right cursor-pointer group min-h-[44px] ${
+                isSelected
+                  ? 'bg-[#ede5d3] dark:bg-zinc-800 shadow-xs ring-1 ring-[#064239]/20'
+                  : 'hover:bg-[#f3eddf]/70 dark:hover:bg-zinc-800/60'
+              }`}
+            >
+              <div className="flex flex-1 items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
+                  {getResultIcon(item)}
+                </div>
+
+                <div className="min-w-0">
+                  <h4 className="text-sm font-extrabold text-[#064239] dark:text-zinc-100 group-hover:text-[#04352e] dark:group-hover:text-emerald-300 whitespace-normal break-words">
+                    {renderHighlightedText(item.title, query)}
+                  </h4>
+
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium mt-0.5 whitespace-normal break-words">
+                    {item.subtitle}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0 pr-2">
+                {getResultBadge(item)}
+                <Navigation className="w-3.5 h-3.5 text-zinc-300 dark:text-zinc-600 group-hover:text-[#064239] dark:group-hover:text-emerald-400 transition-colors" />
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SearchEmptyState({ query }: { query: string }) {
+  return (
+    <div
+      id="map-search-panel"
+      dir="rtl"
+      className="fixed top-[135px] right-[999px] w-[min(278px,calc(100vw-2rem))] bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 px-4 py-3 text-right text-sm font-medium leading-7 text-[#064239] dark:text-zinc-200 whitespace-normal break-words animate-in fade-in slide-in-from-top-2 duration-200"
+    >
+      لم يتم العثور على نتائج تطابق &quot;{query}&quot; في دمشق
+    </div>
+  );
+}
+
+export default function DamasceneSearchBar({
   onSelectResult,
   placeholder,
-  activeCategorySlug
+  activeCategorySlug,
 }: SearchBarProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultItem[]>([]);
@@ -80,7 +295,7 @@ export default function DamasceneSearchBar({
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  
+
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
@@ -92,7 +307,10 @@ export default function DamasceneSearchBar({
   // إغلاق القائمة عند النقر خارجها
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
         setIsOpen(false);
         setIsSearchOpen(false);
       }
@@ -101,21 +319,10 @@ export default function DamasceneSearchBar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-const handleQueryChange = (nextQuery: string) => {
-    setQuery(nextQuery);
-    if (nextQuery.trim().length < 2) {
-      setResults([]);
-      setGrouped({});
-      setCounts({ all: 0 });
-      setLoading(false);
-      setSelectedIndex(-1);
-    }
-  };
-
   // بحث فوري متجاوب مع تأخير خفيف (Debounce 220ms)
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) return;
+    if (trimmed.length < MIN_QUERY_LENGTH) return;
 
     const controller = new AbortController();
 
@@ -143,7 +350,7 @@ const handleQueryChange = (nextQuery: string) => {
           setLoading(false);
         }
       }
-    }, 220);
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       clearTimeout(timer);
@@ -153,18 +360,57 @@ const handleQueryChange = (nextQuery: string) => {
 
   // تصفية النتائج بحسب التبويب النشط
   const filteredResults = useMemo(() => {
-    if (activeTab === 'all') return results;
-    if (activeTab === 'admin') {
-      return [
-        ...(grouped.municipalities || []),
-        ...(grouped.neighborhoods || [])
-      ];
+    switch (activeTab) {
+      case 'admin':
+        return [
+          ...(grouped.municipalities || []),
+          ...(grouped.neighborhoods || []),
+        ];
+      case 'streets':
+        return grouped.streets || [];
+      case 'places':
+        return grouped.places || [];
+      case 'buses':
+        return grouped.buses || [];
+      default:
+        return results;
     }
-    if (activeTab === 'streets') return grouped.streets || [];
-    if (activeTab === 'places') return grouped.places || [];
-    if (activeTab === 'buses') return grouped.buses || [];
-    return results;
   }, [activeTab, results, grouped]);
+
+  const hasMinQuery = query.trim().length >= MIN_QUERY_LENGTH;
+  const adminCount = (counts.municipalities || 0) + (counts.neighborhoods || 0);
+  const allTabs: FilterTabItem[] = [
+    { key: 'all', label: 'الكل', count: results.length },
+    { key: 'admin', label: 'البلديات والأحياء', count: adminCount },
+    { key: 'streets', label: 'الشوارع', count: counts.streets || 0 },
+    { key: 'places', label: 'المنشآت', count: counts.places || 0 },
+    { key: 'buses', label: 'خطوط الباص', count: counts.buses || 0 },
+  ];
+  const filterTabs = allTabs.filter((tab) => tab.key === 'all' || tab.count > 0);
+  const showResultsPanel = isSearchOpen && isOpen && results.length > 0;
+  const showEmptyState =
+    isSearchOpen && isOpen && hasMinQuery && results.length === 0 && !loading;
+
+  const handleQueryChange = (nextQuery: string) => {
+    setQuery(nextQuery);
+    if (nextQuery.trim().length < MIN_QUERY_LENGTH) {
+      setResults([]);
+      setGrouped({});
+      setCounts({ all: 0 });
+      setLoading(false);
+      setSelectedIndex(-1);
+    }
+  };
+
+  const handleToggleSearch = () => {
+    if (isSearchOpen) {
+      setIsSearchOpen(false);
+      setIsOpen(false);
+      return;
+    }
+    setIsSearchOpen(true);
+    setIsOpen(hasMinQuery);
+  };
 
   const handleSelect = (item: SearchResultItem) => {
     setIsOpen(false);
@@ -173,282 +419,111 @@ const handleQueryChange = (nextQuery: string) => {
     onSelectResult(item);
   };
 
+  const handleSelectTab = (tabKey: FilterTabKey) => {
+    setActiveTab(tabKey);
+    setSelectedIndex(-1);
+  };
+
+  const handleContainerKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      setIsSearchOpen(false);
+      setIsOpen(false);
+      searchButtonRef.current?.focus();
+    }
+  };
+
   // التحكم عبر لوحة المفاتيح
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!isOpen || filteredResults.length === 0) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev < filteredResults.length - 1 ? prev + 1 : 0));
+      setSelectedIndex((prev) =>
+        prev < filteredResults.length - 1 ? prev + 1 : 0,
+      );
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : filteredResults.length - 1));
+      setSelectedIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredResults.length - 1,
+      );
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (selectedIndex >= 0 && selectedIndex < filteredResults.length) {
-        handleSelect(filteredResults[selectedIndex]);
-      } else if (filteredResults.length > 0) {
-        handleSelect(filteredResults[0]);
-      }
+      const targetItem =
+        selectedIndex >= 0 && selectedIndex < filteredResults.length
+          ? filteredResults[selectedIndex]
+          : filteredResults[0];
+      if (targetItem) handleSelect(targetItem);
     } else if (e.key === 'Escape') {
       setIsOpen(false);
     }
   };
 
-  const getIcon = (item: SearchResultItem) => {
-    if (item.type === 'municipality') {
-      return <Landmark className="w-4 h-4 text-[#c8a76a]" />;
-    }
-    if (item.type === 'neighborhood') {
-      return <Home className="w-4 h-4 text-[#3a6962]" />;
-    }
-    if (item.type === 'street') {
-      return <Route className="w-4 h-4 text-[#4338ca] dark:text-indigo-400" />;
-    }
-    if (item.type === 'area') {
-      return <MapPin className="w-4 h-4 text-[#c8a76a]" />;
-    }
-    if (item.type === 'bus') {
-      return <Bus className="w-4 h-4 text-[#3a6962]" />;
-    }
-    
-    switch (item.category_slug) {
-      case 'healthcare':
-        return <Hospital className="w-4 h-4 text-[#e63946]" />;
-      case 'education':
-        return <GraduationCap className="w-4 h-4 text-[#1d3557]" />;
-      case 'government':
-        return <Landmark className="w-4 h-4 text-[#064239] dark:text-emerald-400" />;
-      case 'religious':
-        return <Moon className="w-4 h-4 text-[#0d9488]" />;
-      case 'tourism':
-        return <Sparkles className="w-4 h-4 text-[#c8a76a]" />;
-      case 'public-services':
-        return <Wrench className="w-4 h-4 text-[#457b9d]" />;
-      case 'security':
-        return <Shield className="w-4 h-4 text-[#04352e] dark:text-emerald-400" />;
-      case 'economy':
-        return <Coins className="w-4 h-4 text-[#2d6a4f]" />;
-      default:
-        return <Building2 className="w-4 h-4 text-[#064239] dark:text-emerald-400" />;
-    }
-  };
-
-  const getBadge = (item: SearchResultItem) => {
-    if (item.type === 'municipality') {
-      return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#c8a76a]/20 text-[#8a6827] dark:bg-amber-950/60 dark:text-amber-300 border border-[#c8a76a]/30">
-          بلدية
-        </span>
-      );
-    }
-    if (item.type === 'neighborhood') {
-      return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#3a6962]/20 text-[#29514b] dark:bg-teal-950/60 dark:text-teal-300 border border-[#3a6962]/30">
-          حي
-        </span>
-      );
-    }
-    if (item.type === 'street') {
-      return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-500/25">
-          شارع
-        </span>
-      );
-    }
-    if (item.type === 'bus') {
-      return (
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#3a6962]/15 text-[#3a6962] dark:bg-teal-950/50 dark:text-teal-300 border border-[#3a6962]/20">
-          خط باص
-        </span>
-      );
-    }
-    return (
-      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#064239]/10 text-[#064239] dark:bg-emerald-950/50 dark:text-emerald-300 border border-[#064239]/15">
-        منشأة
-      </span>
-    );
-  };
-
-  const adminCount = (counts.municipalities || 0) + (counts.neighborhoods || 0);
-const allTabs: Array<{ key: FilterTabKey; label: string; count: number }> = [
-    { key: 'all', label: 'الكل', count: results.length },
-    { key: 'admin', label: 'البلديات والأحياء', count: adminCount },
-    { key: 'streets', label: 'الشوارع', count: counts.streets || 0 },
-    { key: 'places', label: 'المنشآت', count: counts.places || 0 },
-    { key: 'buses', label: 'خطوط الباص', count: counts.buses || 0 },
-  ];
-
-  const filterTabs = allTabs.filter((tab) => tab.key === 'all' || tab.count > 0);
- 
-return (
-  <div
-  ref={searchContainerRef}
-  dir="rtl"
-  className="relative z-[100] flex items-center shrink-0"
-    onKeyDown={(event) => {
-      if (event.key === 'Escape') {
-        setIsSearchOpen(false);
-        setIsOpen(false);
-        searchButtonRef.current?.focus();
-      }
-    }}
-  >
-
-{/* Search Icon - داخل الناف بار */}
-<button
-  ref={searchButtonRef}
-  type="button"
-  onClick={() => {
-    if (isSearchOpen) {
-      setIsSearchOpen(false);
-      setIsOpen(false);
-    } else {
-      setIsSearchOpen(true);
-      setIsOpen(query.trim().length >= 2);
-
-      
-    }
-  }}
-  aria-label={isSearchOpen ? 'إغلاق البحث' : 'بحث'}
-  aria-expanded={isSearchOpen}
-  className="flex size-10 sm:size-11 shrink-0 items-center justify-center rounded-full bg-[#fdfbf7] border border-[#064239] text-[#064239] cursor-pointer"
->
-  {isSearchOpen
-    ? <X className="w-5 h-5" />
-    : <Search className="w-5 h-5" />
-  }
-</button>
-
-{/* Search Input - يظهر تحت الناف بار */}
-{isSearchOpen && (
-  <div className="map-search-below">
-    <div className="relative flex items-center w-full h-11 rounded-full bg-[#fdfbf7] dark:bg-zinc-900 border border-[#064239] shadow-lg overflow-hidden ">
-
-      <input
-        ref={inputRef}
-        type="text"
-        value={query}onChange={(e) => handleQueryChange(e.target.value)}
-        onKeyDown={handleKeyDown}
-        onFocus={() => {
-          if (results.length > 0) setIsOpen(true);
-        }}
-        placeholder={placeholder || 'ابحث في دمشق'}
-        aria-label="البحث في دمشق"
-        dir="rtl"
-        tabIndex={0}
-        className="h-full w-full min-w-0 bg-transparent pr-9 pl-10 text-sm font-semibold text-[#064239] dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none "
-      />
-
-      {loading && (
-        <Loader2 className="absolute left-4 w-4 h-4 animate-spin text-[#064239]" />
-      )}
-    </div>
-  </div>
- )}
-
-    {/* قائمة النتائج المنسدلة */}
-    {isSearchOpen && isOpen && results.length > 0 && (
-      <div
-        id="map-search-panel"
-        className="fixed top-[135px] right-[999px] w-[min(360px,calc(100vw-2rem))] bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 overflow-hidden max-h-[65vh] flex flex-col animate-in fade-in slide-in-from-top-2 duration-200"
-        dir="rtl"
-      >
-        {/* تبويبات تصفية النتائج */}
-
-        <div className="flex items-center gap-1.5 p-2 sm:p-2.5 border-b border-[#064239]/10 bg-[#f7f4ed]/90 dark:bg-zinc-800/80 overflow-x-auto no-scrollbar shrink-0">
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.key);
-                setSelectedIndex(-1);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === tab.key
-                  ? 'bg-[#064239] text-white shadow-xs'
-                  : 'bg-white/70 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
-              }`}
-            >
-              {tab.label} ({tab.count})
-            </button>
-          ))}
-        </div>
-        {/* عناصر النتائج */}
-        <div className="search-results-scroll sm:p-2 space-y-1 overflow-y-auto overscroll-contain flex-1">
-          {filteredResults.map((item, idx) => {
-            const isSelected = selectedIndex === idx;
-
-            return (
-              <button
-                key={`${item.type}-${item.id}-${idx}`}
-                type="button"
-                onClick={() => handleSelect(item)}
-                onMouseEnter={() => setSelectedIndex(idx)}
-                className={`w-full flex items-center justify-between p-2.5 sm:p-3 rounded-xl transition-all text-right cursor-pointer group min-h-[44px] ${
-                  isSelected
-                    ? 'bg-[#ede5d3] dark:bg-zinc-800 shadow-xs ring-1 ring-[#064239]/20'
-                    : 'hover:bg-[#f3eddf]/70 dark:hover:bg-zinc-800/60'
-                }`}
-              >
-                <div className="flex flex-1 items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                    {getIcon(item)}
-                  </div>
-
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-extrabold text-[#064239] dark:text-zinc-100 group-hover:text-[#04352e] dark:group-hover:text-emerald-300 whitespace-normal break-words">
-                      {renderHighlightedText(item.title, query)}
-                    </h4>
-
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium mt-0.5 whitespace-normal break-words">
-                      {item.subtitle}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0 pr-2">
-                  {getBadge(item)}
-                  <Navigation className="w-3.5 h-3.5 text-zinc-300 dark:text-zinc-600 group-hover:text-[#064239] dark:group-hover:text-emerald-400 transition-colors" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    )}
-
-    {/* حالة عدم وجود نتائج */}
-    
- {isSearchOpen &&
-  isOpen &&
-  query.trim().length >= 2 &&
-  results.length === 0 &&
-  !loading && (
+  return (
     <div
-      id="map-search-panel"
+      ref={searchContainerRef}
       dir="rtl"
-      className="
-        fixed top-[135px] right-[999px]
-        w-[min(278px,calc(100vw-2rem))]
-        bg-[#fdfbf7] dark:bg-zinc-900
-        rounded-2xl shadow-2xl
-        border border-[#064239]/15
-        px-4 py-3
-        text-right
-        text-sm font-medium
-        leading-7
-        text-[#064239] dark:text-zinc-200
-        whitespace-normal break-words
-        animate-in fade-in slide-in-from-top-2 duration-200
-      "
+      className="relative z-[100] flex items-center shrink-0"
+      onKeyDown={handleContainerKeyDown}
     >
-      لم يتم العثور على نتائج تطابق &quot;{query}&quot; في دمشق
+      {/* Search Icon - داخل الناف بار */}
+      <button
+        ref={searchButtonRef}
+        type="button"
+        onClick={handleToggleSearch}
+        aria-label={isSearchOpen ? 'إغلاق البحث' : 'بحث'}
+        aria-expanded={isSearchOpen}
+        className="flex size-10 sm:size-11 shrink-0 items-center justify-center rounded-full bg-[#fdfbf7] border border-[#064239] text-[#064239] cursor-pointer"
+      >
+        {isSearchOpen ? (
+          <X className="w-5 h-5" />
+        ) : (
+          <Search className="w-5 h-5" />
+        )}
+      </button>
+
+      {/* Search Input - يظهر تحت الناف بار */}
+      {isSearchOpen && (
+        <div className="map-search-below">
+          <div className="relative flex items-center w-full h-11 rounded-full bg-[#fdfbf7] dark:bg-zinc-900 border border-[#064239] shadow-lg overflow-hidden">
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              onKeyDown={handleInputKeyDown}
+              onFocus={() => {
+                if (results.length > 0) setIsOpen(true);
+              }}
+              placeholder={placeholder || 'ابحث في دمشق'}
+              aria-label="البحث في دمشق"
+              dir="rtl"
+              tabIndex={0}
+              className="h-full w-full min-w-0 bg-transparent pr-9 pl-10 text-sm font-semibold text-[#064239] dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+            />
+
+            {loading && (
+              <Loader2 className="absolute left-4 w-4 h-4 animate-spin text-[#064239]" />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* قائمة النتائج المنسدلة */}
+      {showResultsPanel && (
+        <SearchResultsPanel
+          query={query}
+          filterTabs={filterTabs}
+          activeTab={activeTab}
+          filteredResults={filteredResults}
+          selectedIndex={selectedIndex}
+          onSelectTab={handleSelectTab}
+          onHighlightIndex={setSelectedIndex}
+          onSelectItem={handleSelect}
+        />
+      )}
+
+      {/* حالة عدم وجود نتائج */}
+      {showEmptyState && <SearchEmptyState query={query} />}
     </div>
-  )}
-
-  </div>
- );
-
+  );
 }

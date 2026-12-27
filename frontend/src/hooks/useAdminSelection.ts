@@ -20,6 +20,24 @@ import { fitDamascusBounds, getGeoJSONSource } from "@/lib/map/map-helpers";
 
 type AdminFeature = AdminAreasGeoJSON["features"][number];
 
+const ADMIN_SOURCE_ID = "admin-boundaries";
+
+function getAdminAreaPadding() {
+  const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
+  return isDesktop
+    ? { top: 90, bottom: 90, left: 360, right: 90 }
+    : { top: 80, bottom: 180, left: 24, right: 24 };
+}
+
+function setBoundaryFeatureState(
+  map: MapLibreMap | null,
+  id: number | null,
+  state: { selected?: boolean; hover?: boolean },
+) {
+  if (id === null || !map?.getSource(ADMIN_SOURCE_ID)) return;
+  map.setFeatureState({ source: ADMIN_SOURCE_ID, id }, state);
+}
+
 interface UseAdminSelectionOptions {
   mapInstanceRef: MutableRefObject<MapLibreMap | null>;
   selectedCategoriesRef: MutableRefObject<string[]>;
@@ -70,14 +88,13 @@ export function useAdminSelection({
       hoveredMunIdRef,
       hoveredNeighIdRef,
     ]) {
-      if (ref.current !== null && map?.getSource("admin-boundaries")) {
-        map.setFeatureState(
-          { source: "admin-boundaries", id: ref.current },
-          { selected: false, hover: false },
-        );
-      }
+      setBoundaryFeatureState(map, ref.current, {
+        selected: false,
+        hover: false,
+      });
       ref.current = null;
     }
+
     if (map) map.getCanvas().style.cursor = "";
     setActiveAdminSector(null);
     setSelectedMunicipality(null);
@@ -112,7 +129,7 @@ export function useAdminSelection({
 
         if (data && Array.isArray(data.features)) {
           setAdminFeatures(data.features);
-          getGeoJSONSource(mapInstanceRef.current, "admin-boundaries")?.setData(
+          getGeoJSONSource(mapInstanceRef.current, ADMIN_SOURCE_ID)?.setData(
             data,
           );
         }
@@ -162,28 +179,20 @@ export function useAdminSelection({
 
       setShowAdminAreas(true);
 
-      if (
-        selectedMunIdRef.current !== null &&
-        selectedMunIdRef.current !== props.id
-      ) {
-        map.setFeatureState(
-          { source: "admin-boundaries", id: selectedMunIdRef.current },
-          { selected: false },
-        );
+      if (selectedMunIdRef.current !== props.id) {
+        setBoundaryFeatureState(map, selectedMunIdRef.current, {
+          selected: false,
+        });
       }
       if (selectedNeighIdRef.current !== null) {
-        map.setFeatureState(
-          { source: "admin-boundaries", id: selectedNeighIdRef.current },
-          { selected: false },
-        );
+        setBoundaryFeatureState(map, selectedNeighIdRef.current, {
+          selected: false,
+        });
         selectedNeighIdRef.current = null;
       }
 
       selectedMunIdRef.current = props.id;
-      map.setFeatureState(
-        { source: "admin-boundaries", id: props.id },
-        { selected: true },
-      );
+      setBoundaryFeatureState(map, props.id, { selected: true });
 
       setSelectedMunicipality(props);
       setSelectedNeighborhood(null);
@@ -192,24 +201,18 @@ export function useAdminSelection({
       onClearRouting();
 
       const feat = feature || adminFeaturesById.get(Number(props.id));
-      if (feat) {
-        const bounds = getFeatureBounds(feat);
-        if (bounds) {
-          const isDesktop =
-            typeof window !== "undefined" && window.innerWidth >= 640;
-          const camera = map.cameraForBounds(bounds, {
-            padding: isDesktop
-              ? { top: 90, bottom: 90, left: 360, right: 90 }
-              : { top: 80, bottom: 180, left: 24, right: 24 },
-            maxZoom: 13.8,
+      const bounds = feat && getFeatureBounds(feat);
+      if (bounds) {
+        const camera = map.cameraForBounds(bounds, {
+          padding: getAdminAreaPadding(),
+          maxZoom: 13.8,
+        });
+        if (camera) {
+          map.easeTo({
+            ...camera,
+            zoom: Math.max(13, camera.zoom ?? 13),
+            duration: 1200,
           });
-          if (camera) {
-            map.easeTo({
-              ...camera,
-              zoom: Math.max(13, camera.zoom ?? 13),
-              duration: 1200,
-            });
-          }
         }
       }
     },
@@ -224,20 +227,13 @@ export function useAdminSelection({
       const map = mapInstanceRef.current;
       if (!map) return;
 
-      if (
-        selectedNeighIdRef.current !== null &&
-        selectedNeighIdRef.current !== props.id
-      ) {
-        map.setFeatureState(
-          { source: "admin-boundaries", id: selectedNeighIdRef.current },
-          { selected: false },
-        );
+      if (selectedNeighIdRef.current !== props.id) {
+        setBoundaryFeatureState(map, selectedNeighIdRef.current, {
+          selected: false,
+        });
       }
       selectedNeighIdRef.current = props.id;
-      map.setFeatureState(
-        { source: "admin-boundaries", id: props.id },
-        { selected: true },
-      );
+      setBoundaryFeatureState(map, props.id, { selected: true });
 
       const parentId = props.parent_id;
       if (parentId) {
@@ -254,19 +250,13 @@ export function useAdminSelection({
       onClearRouting();
 
       const feat = feature || adminFeaturesById.get(Number(props.id));
-      if (feat) {
-        const bounds = getFeatureBounds(feat);
-        if (bounds) {
-          const isDesktop =
-            typeof window !== "undefined" && window.innerWidth >= 640;
-          map.fitBounds(bounds, {
-            padding: isDesktop
-              ? { top: 90, bottom: 90, left: 360, right: 90 }
-              : { top: 80, bottom: 180, left: 24, right: 24 },
-            duration: 1000,
-            maxZoom: 13.9,
-          });
-        }
+      const bounds = feat && getFeatureBounds(feat);
+      if (bounds) {
+        map.fitBounds(bounds, {
+          padding: getAdminAreaPadding(),
+          duration: 1000,
+          maxZoom: 13.9,
+        });
       }
     },
     [mapInstanceRef, adminFeaturesById, onClearPlace, onClearRouting],

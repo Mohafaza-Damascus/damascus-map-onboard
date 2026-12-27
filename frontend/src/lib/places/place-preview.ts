@@ -1,25 +1,58 @@
 import type { PlaceDetailData } from '@/components/places/PlaceDetailDrawer';
 
+const DEFAULT_PLACE_TITLE = 'مكان';
+const DEFAULT_CATEGORY_NAME = 'معلم على الخريطة';
+
+function readText(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return '';
+}
+
+function readFirstText(values: unknown[], fallback = ''): string {
+  for (const value of values) {
+    const text = readText(value);
+    if (text) return text;
+  }
+  return fallback;
+}
+
+function readNumericId(value: unknown): number {
+  if (typeof value !== 'number' && typeof value !== 'string') return 0;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed || 0 : 0;
+}
+
 // Show the map's own data immediately, even if the detail API is unavailable.
 export function createPlacePreview(
   properties: Record<string, unknown>,
   coordinates: [number, number],
 ): PlaceDetailData {
+  const [longitude, latitude] = coordinates;
+
   return {
-    id: Number(properties.id) || 0,
-    title: String(properties.title || properties.name || 'مكان'),
-    title_en: String(properties.title_en || ''),
-    description: String(properties.description || ''),
+    id: readNumericId(properties.id),
+    title: readFirstText(
+      [properties.title, properties.name],
+      DEFAULT_PLACE_TITLE,
+    ),
+    title_en: readText(properties.title_en),
+    description: readText(properties.description),
     category: {
       id: 0,
-      name_ar: String(properties.category_name_ar || properties.category_name || 'معلم على الخريطة'),
-      slug: String(properties.category_slug || ''),
-      icon: String(properties.icon || ''),
+      name_ar: readFirstText(
+        [properties.category_name_ar, properties.category_name],
+        DEFAULT_CATEGORY_NAME,
+      ),
+      slug: readText(properties.category_slug),
+      icon: readText(properties.icon),
     },
     location: {
-      longitude: coordinates[0],
-      latitude: coordinates[1],
-      address_text: String(properties.address_text || ''),
+      longitude,
+      latitude,
+      address_text: readText(properties.address_text),
       neighborhood: '',
       municipality: '',
     },

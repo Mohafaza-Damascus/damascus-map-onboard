@@ -9,7 +9,7 @@ import { useAdminSelection } from "@/hooks/useAdminSelection";
 import { usePoiLayer } from "@/hooks/usePoiLayer";
 import { useRoutingLayer } from "@/hooks/useRoutingLayer";
 import { useUserLocation } from "@/hooks/useUserLocation";
-import { setupAdminLayers } from "@/lib/map/admin-layers";
+import { setupAdminLayers, bindAdminVisibility } from "@/lib/map/admin-layers";
 import {
   fetchPlaceDetail,
   fetchPlaceSectors,
@@ -20,11 +20,9 @@ import {
   COLOR_MODE_EVENT,
   DEFAULT_CENTER,
   DEFAULT_ZOOM,
-  type SavedPlaceCamera,
   type PoiGeoJSON,
   subcategorySlugs,
   getGeoJSONSource,
-  isFeatureCollection,
   fitDamascusBounds,
   setPoiFilter,
 } from "@/lib/map/map-helpers";
@@ -37,7 +35,6 @@ import {
 } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type {
-  FilterSpecification,
   Map as MapLibreMap,
   MapGeoJSONFeature,
   SymbolLayerSpecification,
@@ -45,9 +42,7 @@ import type {
 import { type ThemeKey, applyThemeToMap } from "@/lib/map/map-themes";
 import type { SearchResultItem } from "@/components/search/DamasceneSearchBar";
 import type { CategoryInfo } from "./LayersPanel";
-import PlaceDetailDrawer, {
-  PlaceDetailData,
-} from "@/components/places/PlaceDetailDrawer";
+import PlaceDetailDrawer from "@/components/places/PlaceDetailDrawer";
 import { createPlacePreview } from "@/lib/places/place-preview";
 import { applyDatabaseMapData } from "@/lib/map/database-map-style";
 import {
@@ -57,16 +52,12 @@ import {
 import RoutingPanel from "@/components/routing/RoutingPanel";
 import TransitDrawer from "@/components/transit/TransitDrawer";
 import { getApiBaseUrl, getAssetUrl } from "@/services/api-config";
-import { labelAreaMask } from "@/lib/geo-utils";
 import {
   setupLandmarkLayers,
   LandmarkSelectPayload,
 } from "@/lib/map/landmarks-layer";
-import {
-  getPoiPinImageId,
-  getSubcategoryPinIcon,
-  registerPoiPinIcons,
-} from "@/lib/places/poi-marker-icons";
+import { useSelectedPlace } from "@/hooks/useSelectedPlace";
+
 import { loadCategories } from "@/services/map-data-api";
 import AdminAreaCard, {
   AdminAreaProperties,
@@ -142,15 +133,19 @@ export default function MapViewer() {
   const selectedSectorRef = useRef<string | null>(null);
 
   const [availableSectors, setAvailableSectors] = useState<PlaceSector[]>([]);
-
-  // المكان المحدد وحفظ الكاميرا
-  const [selectedPlace, setSelectedPlace] = useState<PlaceDetailData | null>(
-    null,
-  );
-  const selectedPlaceRef = useRef<PlaceDetailData | null>(null);
-  const placeCameraRef = useRef<SavedPlaceCamera | null>(null);
-  const focusedPlaceRef = useRef<number | null>(null);
-
+   const {
+    selectedPlace,
+    setSelectedPlace,
+    selectedPlaceRef,
+    closePlace,
+    resetPlaceCamera,
+    handleZoomToPlace,
+  } = useSelectedPlace({
+    mapInstanceRef,
+    poiDataRef,
+    categories,
+    loading,
+  });
   const { selectedStreet, handleHighlightStreet, clearSelectedStreet } =
     useSelectedStreet({ mapInstanceRef });
 
@@ -173,7 +168,7 @@ export default function MapViewer() {
     handleClearRoute,
   } = useRoutingLayer({ mapInstanceRef, maplibreglRef });
 
-  const clearPlaceOnly = useCallback(() => setSelectedPlace(null), []);
+  const clearPlaceOnly = useCallback(() => setSelectedPlace(null), [setSelectedPlace]);
   const clearRoutingOnly = useCallback(
     () => setRoutingDestination(null),
     [setRoutingDestination],
@@ -230,37 +225,22 @@ export default function MapViewer() {
     routePickModeRef,
     clearAdminSelection,
     setSelectedPlace,
-    setSelectedArea,
-    setSelectedMunicipality,
-    setSelectedNeighborhood,
     setRoutingDestination,
   });
 
-  const closePlace = useCallback(() => {
-    const camera = placeCameraRef.current;
-    placeCameraRef.current = null;
-    focusedPlaceRef.current = null;
-    selectedPlaceRef.current = null;
-    setSelectedPlace(null);
-    if (camera && mapInstanceRef.current) {
-      mapInstanceRef.current.stop();
-      mapInstanceRef.current.flyTo({ ...camera, duration: 800 });
-    }
-  }, []);
+
 
   useEffect(() => {
     categoriesRef.current = categories;
     selectedCategoriesRef.current = selectedCategories;
     selectedSubcategoryRef.current = selectedSubcategory;
     selectedSectorRef.current = selectedSector;
-    selectedPlaceRef.current = selectedPlace;
+  
   }, [
     categories,
     selectedCategories,
     selectedSubcategory,
     selectedSector,
-    selectedPlace,
-    routePickMode,
   ]);
 
   useEffect(() => {
@@ -281,132 +261,6 @@ export default function MapViewer() {
     };
   }, []);
 
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map?.getSource("places-poi-source")) return;
-
-    if (selectedPlace && selectedPlace.location) {
-      const lon = selectedPlace.location.longitude;
-      const lat = selectedPlace.location.latitude;
-      if (
-        typeof lon === "number" &&
-        typeof lat === "number" &&
-        focusedPlaceRef.current !== selectedPlace.id
-      ) {
-        if (!placeCameraRef.current) {
-          map.stop();
-          const center = map.getCenter();
-          const padding = map.getPadding();
-          placeCameraRef.current = {
-            center: [center.lng, center.lat],
-            zoom: map.getZoom(),
-            bearing: map.getBearing(),
-            pitch: map.getPitch(),
-            padding: {
-              top: padding.top ?? 0,
-              bottom: padding.bottom ?? 0,
-              left: padding.left ?? 0,
-              right: padding.right ?? 0,
-            },
-          };
-        }
-        focusedPlaceRef.current = selectedPlace.id;
-        const isDesktop =
-          typeof window !== "undefined" && window.innerWidth >= 640;
-        map.flyTo({
-          center: [lon, lat],
-          zoom: 17.5,
-          essential: true,
-          duration: 1200,
-          padding: {
-            left: isDesktop ? 370 : Math.min(300, window.innerWidth - 64),
-            right: 0,
-            top: 0,
-            bottom: 0,
-          },
-        });
-      }
-
-      const source = getGeoJSONSource(map, "places-poi-source");
-      if (source) {
-        const currentData = poiDataRef.current;
-        if (isFeatureCollection(currentData)) {
-          const exists = currentData.features.some(
-            (f) => Number(f.properties?.id) === Number(selectedPlace.id),
-          );
-          const subcategory = categories
-            .find((c) => c.slug === selectedPlace.category?.slug)
-            ?.subcategories?.find(
-              (s) => s.name_ar === selectedPlace.sub_category?.name_ar,
-            );
-          const subcategoryIcon = getSubcategoryPinIcon(
-            subcategory?.slug,
-            selectedPlace.sub_category?.icon,
-            selectedPlace.category?.icon,
-          );
-          const pinId = getPoiPinImageId(subcategoryIcon);
-          if (
-            !exists ||
-            (selectedPlace.sub_category?.name_ar &&
-              currentData.features.some(
-                (f) =>
-                  Number(f.properties?.id) === Number(selectedPlace.id) &&
-                  f.properties?.poi_pin !== pinId,
-              ))
-          ) {
-            const newFeature: PoiGeoJSON["features"][number] = {
-              type: "Feature",
-              id: selectedPlace.id,
-              geometry: {
-                type: "Point",
-                coordinates: [lon, lat],
-              },
-              properties: {
-                id: selectedPlace.id,
-                title: selectedPlace.title,
-                category_slug: selectedPlace.category?.slug || "",
-                sub_category_icon: subcategoryIcon,
-                poi_pin: pinId,
-              },
-            };
-            void registerPoiPinIcons(map, [subcategoryIcon])
-              .then(() => {
-                if (
-                  mapInstanceRef.current !== map ||
-                  selectedPlaceRef.current !== selectedPlace
-                )
-                  return;
-                const latestSource = getGeoJSONSource(map, "places-poi-source");
-                const latest = poiDataRef.current;
-                if (!latestSource || !isFeatureCollection(latest)) return;
-                const nextData: PoiGeoJSON = {
-                  type: "FeatureCollection",
-                  features: [
-                    newFeature,
-                    ...latest.features.filter(
-                      (feature) =>
-                        Number(feature.properties?.id) !==
-                        Number(selectedPlace.id),
-                    ),
-                  ],
-                };
-                poiDataRef.current = nextData;
-                latestSource.setData(nextData);
-              })
-              .catch((error) =>
-                console.warn("Could not render place marker icon:", error),
-              );
-          }
-        }
-      }
-      const placeId = Number(selectedPlace.id);
-      setPoiFilter(map, ["==", ["to-number", ["get", "id"]], placeId]);
-    } else {
-      placeCameraRef.current = null;
-      focusedPlaceRef.current = null;
-      setPoiFilter(map, null);
-    }
-  }, [loading, selectedPlace, categories]);
 
   const mapHandlersRef = useRef<{
     closePlace: typeof closePlace;
@@ -603,6 +457,7 @@ export default function MapViewer() {
     setRoutePickMode,
     setRoutingDestination,
     showAdminAreasRef,
+    selectedPlaceRef
   ]);
 
   useEffect(() => {
@@ -614,185 +469,22 @@ export default function MapViewer() {
       );
     }
   }, [loading, activeTheme, isDarkMode]);
-
-  // التحكم بظهور وفلترة طبقات التقسيمات الإدارية وفق التسلسل الهرمي
+// التحكم بظهور وفلترة طبقات التقسيمات الإدارية وفق التسلسل الهرمي
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map?.getSource("admin-boundaries")) return;
 
-    const municipalityLayers = [
-      "admin-municipalities-shadow",
-      "admin-municipalities-fill",
-      "admin-municipalities-line",
-      "admin-municipalities-label",
-    ];
-    const neighborhoodLayers = [
-      "admin-neighborhoods-shadow",
-      "admin-neighborhoods-line",
-      "admin-neighborhoods-label",
-      "admin-neighborhoods-hit",
-    ];
-    const setVisible = (layers: string[], visible: boolean) =>
-      layers.forEach((id) => {
-        const visibility = visible ? "visible" : "none";
-        if (
-          map.getLayer(id) &&
-          map.getLayoutProperty(id, "visibility") !== visibility
-        ) {
-          map.setLayoutProperty(id, "visibility", visibility);
-        }
-      });
-
-    const showPlaces = selectedCategories.length > 0 || Boolean(selectedPlace);
-    const showBoundaries = showAdminAreas && !showPlaces;
-    setVisible(
-      ["places-poi-pins", "places-poi-pin-hover", "places-poi-labels"],
-      showPlaces,
-    );
-    const selection = selectedNeighborhood || selectedMunicipality;
-    setVisible(["admin-selection-hit"], showBoundaries && Boolean(selection));
-    map.setFilter("admin-selection-hit", [
-      "==",
-      ["to-number", ["get", "id"]],
-      Number(selection?.id ?? -1),
-    ]);
-
-    municipalityLayers.forEach((id) => {
-      if (map.getLayer(id))
-        map.setFilter(
-          id,
-          selectedMunicipality
-            ? ["==", ["get", "id"], selectedMunicipality.id]
-            : activeAdminSector
-              ? ["==", ["get", "parent_id"], activeAdminSector.id]
-              : ["==", ["get", "level"], 9],
-        );
+    return bindAdminVisibility({
+      map,
+      showAdminAreas,
+      showPlaces: selectedCategories.length > 0 || Boolean(selectedPlace),
+      activeAdminSector,
+      selectedMunicipality,
+      selectedNeighborhood,
+      adminFeatures,
+      basemapLabelsRef: basemapLabels,
+      maskedLabelsRef: maskedLabels,
     });
-    const neighborhoodFilter: FilterSpecification = selectedMunicipality
-      ? [
-          "all",
-          ["==", ["get", "level"], 10],
-          ["==", ["get", "parent_id"], selectedMunicipality.id],
-        ]
-      : activeAdminSector
-        ? [
-            "in",
-            ["get", "parent_id"],
-            [
-              "literal",
-              adminFeatures
-                .filter((f) => f.properties.parent_id === activeAdminSector.id)
-                .map((f) => f.properties.id),
-            ],
-          ]
-        : ["==", ["get", "level"], 10];
-    neighborhoodLayers.forEach((id) => {
-      if (map.getLayer(id)) map.setFilter(id, neighborhoodFilter);
-    });
-    if (map.getLayer("admin-neighborhoods-fill")) {
-      map.setFilter(
-        "admin-neighborhoods-fill",
-        selectedNeighborhood
-          ? [
-              "==",
-              ["to-number", ["get", "id"]],
-              Number(selectedNeighborhood.id),
-            ]
-          : ["==", ["get", "id"], -1],
-      );
-    }
-    const municipalities = adminFeatures.filter(
-      ({ properties: p }) =>
-        p.level === 9 &&
-        (selectedMunicipality
-          ? p.id === selectedMunicipality.id
-          : !activeAdminSector || p.parent_id === activeAdminSector.id),
-    );
-    const municipalityIds = new Set(municipalities.map((f) => f.properties.id));
-    const areasByLevel = [
-      adminFeatures.filter((f) => f.properties.level === 8),
-      municipalities,
-      adminFeatures.filter(
-        ({ properties: p }) =>
-          p.level === 10 &&
-          ((!selectedMunicipality && !activeAdminSector) ||
-            (p.parent_id !== undefined && municipalityIds.has(p.parent_id))),
-      ),
-    ];
-    let previousLevel: number | undefined;
-    let applyBatch: (() => void) | undefined;
-    const cancelBatch = () => {
-      if (applyBatch) map.off("idle", applyBatch);
-      applyBatch = undefined;
-    };
-    const syncZoomVisibility = () => {
-      const zoom = map.getZoom();
-      const showNeighborhoods = showBoundaries && zoom >= 13 && zoom < 14;
-      const level =
-        !showBoundaries || zoom >= 14 ? -1 : zoom < 12 ? 0 : zoom < 13 ? 1 : 2;
-      if (level !== previousLevel) {
-        previousLevel = level;
-        cancelBatch();
-        const areas = areasByLevel[level];
-        if (!areas?.length) {
-          for (const layer of basemapLabels.current) {
-            if (maskedLabels.current.delete(layer.id))
-              map.setLayoutProperty(
-                layer.id,
-                "text-field",
-                layer.layout!["text-field"],
-              );
-          }
-        } else {
-          const minZoom = level === 0 ? map.getMinZoom() : 11 + level;
-          const pending = basemapLabels.current
-            .filter(
-              (layer) =>
-                (layer.minzoom ?? 0) < 12 + level &&
-                (layer.maxzoom ?? Infinity) > minZoom,
-            )
-            .reverse();
-          let mask: ReturnType<typeof labelAreaMask>;
-          applyBatch = () => {
-            mask ??= labelAreaMask(areas);
-            for (const layer of pending.splice(0, 3)) {
-              const originalTextField = layer.layout?.["text-field"];
-              if (originalTextField === undefined) continue;
-              map.setLayoutProperty(
-                layer.id,
-                "text-field",
-                ["case", mask, "", originalTextField] as unknown as NonNullable<
-                  SymbolLayerSpecification["layout"]
-                >["text-field"],
-              );
-              maskedLabels.current.add(layer.id);
-            }
-            if (pending.length) {
-              map.once("idle", applyBatch);
-              map.triggerRepaint();
-            }
-          };
-          map.once("idle", applyBatch);
-          map.triggerRepaint();
-        }
-      }
-      setVisible(
-        ["admin-sectors-fill", "admin-sectors-line", "admin-sectors-label"],
-        showBoundaries && zoom < 12,
-      );
-      setVisible(municipalityLayers, showBoundaries && zoom >= 12 && zoom < 13);
-      setVisible(neighborhoodLayers, showNeighborhoods);
-      setVisible(
-        ["admin-neighborhoods-fill"],
-        showNeighborhoods && Boolean(selectedNeighborhood),
-      );
-    };
-    syncZoomVisibility();
-    map.on("zoom", syncZoomVisibility);
-    return () => {
-      cancelBatch();
-      map.off("zoom", syncZoomVisibility);
-    };
   }, [
     loading,
     showAdminAreas,
@@ -839,7 +531,7 @@ export default function MapViewer() {
     } else {
       setPoiFilter(map, null);
     }
-  }, [selectedSubcategory, selectedSector, categories]);
+  }, [selectedSubcategory, categories, selectedPlaceRef]);
 
   useEffect(() => {
     if (!selectedSubcategory) {
@@ -854,9 +546,10 @@ export default function MapViewer() {
     )
       .then((results) => setAvailableSectors(results))
       .catch((err) => {
-        if (err.name !== "AbortError")
+        if (err.name !== "AbortError") {
           console.warn("Sector fetch notice:", err);
-        setAvailableSectors([]);
+          setAvailableSectors([]);
+        }
       });
 
     return () => controller.abort();
@@ -875,8 +568,7 @@ export default function MapViewer() {
     setSelectedSubcategory(null);
     setSelectedSector(null);
     setSelectedPlace(null);
-    placeCameraRef.current = null;
-    focusedPlaceRef.current = null;
+    resetPlaceCamera();
     const map = mapInstanceRef.current;
     const emptyData: PoiGeoJSON = { type: "FeatureCollection", features: [] };
     poiDataRef.current = emptyData;
@@ -906,9 +598,6 @@ export default function MapViewer() {
       clearAdminSelection();
       const preview = createPlacePreview({ ...item }, item.coordinates);
       setSelectedPlace(preview);
-      setSelectedArea(null);
-      setSelectedMunicipality(null);
-      setSelectedNeighborhood(null);
       setRoutingDestination(null);
 
       if (item.id) {
@@ -932,15 +621,7 @@ export default function MapViewer() {
           console.error("Error fetching landmark detail:", err);
         }
       }
-    },
-    [
-      clearAdminSelection,
-      setRoutingDestination,
-      setSelectedArea,
-      setSelectedMunicipality,
-      setSelectedNeighborhood,
-    ],
-  );
+   }, [clearAdminSelection, setRoutingDestination, setSelectedPlace]);
 
   useEffect(() => {
     handleSelectLandmarkRef.current = handleSelectLandmark;
@@ -1016,19 +697,16 @@ export default function MapViewer() {
     if (item.type === "place") {
       clearAdminSelection();
       const preview = createPlacePreview({ ...item }, item.coordinates);
+      selectedPlaceRef.current = preview;
       setSelectedPlace(preview);
-      setSelectedArea(null);
       setRoutingDestination(null);
       try {
         const pData = await fetchPlaceDetail(item.id);
-        if (pData) {
-          setSelectedPlace((current) =>
-            current === preview ? pData : current,
-          );
-          setSelectedArea(null);
+        if (pData && selectedPlaceRef.current === preview) {
+          setSelectedPlace(pData);
           setRoutingDestination(null);
 
-          if (pData.category && pData.category.slug) {
+          if (pData.category?.slug) {
             setSelectedCategories([pData.category.slug]);
           }
         }
@@ -1042,21 +720,6 @@ export default function MapViewer() {
         setSelectedTransitLine(matched);
       }
     }
-  };
-
-  const handleZoomToPlace = (lat: number, lon: number) => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 640;
-    map.flyTo({
-      center: [lon, lat],
-      zoom: 17.5,
-      essential: true,
-      duration: 1400,
-      padding: isDesktop
-        ? { left: 240, right: 0, top: 0, bottom: 0 }
-        : { left: 0, right: 0, top: 0, bottom: 180 },
-    });
   };
 
   return (

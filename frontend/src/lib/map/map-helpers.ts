@@ -5,6 +5,7 @@ import type {
 } from "maplibre-gl";
 import type { CategoryInfo } from "@/components/map/LayersPanel";
 
+// --- الثوابت ---
 export const COLOR_MODE_KEY = "damasguide-color-mode";
 export const COLOR_MODE_EVENT = "damasguide-color-mode-change";
 
@@ -14,8 +15,12 @@ export const DAMASCUS_BOUNDS: [[number, number], [number, number]] = [
 ];
 export const DEFAULT_CENTER: [number, number] = [36.273, 33.512];
 export const DEFAULT_ZOOM = 11.2;
-export const THREE_D_VIDEO_URL = "https://youtu.be/LDo_ec-INyQ?si=NyE6a-28GdyKHIvJ";
+export const THREE_D_VIDEO_URL =
+  "https://youtu.be/LDo_ec-INyQ?si=NyE6a-28GdyKHIvJ";
 
+const POI_FILTER_LAYERS = ["places-poi-pins", "places-poi-labels"];
+
+// --- الأنواع ---
 export type GeoJSONSourceWithData = GeoJSONSource & { _data?: unknown };
 type HandledMouseEvent = Event & { _handledByLayer?: boolean };
 
@@ -39,20 +44,20 @@ export type PoiGeoJSON = GeoJSON.FeatureCollection<
   PoiFeatureProperties
 >;
 
+// --- دوال التصنيفات و GeoJSON ---
 export function subcategorySlugs(
   categories: CategoryInfo[],
   slug: string | null,
 ): string[] {
   if (!slug) return [];
-  return [
-    slug,
-    ...categories.flatMap(
-      (category) =>
-        category.subcategories
-          ?.filter((sub) => sub.parent_slug === slug)
-          .map((sub) => sub.slug) || [],
-    ),
-  ];
+
+  const childSlugs = categories.flatMap((category) =>
+    (category.subcategories ?? [])
+      .filter((sub) => sub.parent_slug === slug)
+      .map((sub) => sub.slug),
+  );
+
+  return [slug, ...childSlugs];
 }
 
 export function getGeoJSONSource(
@@ -76,6 +81,38 @@ export function isFeatureCollection(
   );
 }
 
+function isLngLatPair(value: unknown): value is [number, number] {
+  return (
+    Array.isArray(value) &&
+    typeof value[0] === "number" &&
+    typeof value[1] === "number"
+  );
+}
+
+export function extractRouteCoordinates(data: unknown): [number, number][] {
+  if (!data || typeof data !== "object") return [];
+
+  const record = data as {
+    type?: string;
+    features?: Array<{ geometry?: { coordinates?: unknown } }>;
+    geometry?: { coordinates?: unknown };
+  };
+
+  let raw: unknown[] = [];
+  if (record.type === "FeatureCollection" && Array.isArray(record.features)) {
+    raw = record.features.flatMap((feature) =>
+      Array.isArray(feature.geometry?.coordinates)
+        ? feature.geometry.coordinates
+        : [],
+    );
+  } else if (Array.isArray(record.geometry?.coordinates)) {
+    raw = record.geometry.coordinates;
+  }
+
+  return raw.filter(isLngLatPair);
+}
+
+// --- تتبّع أحداث النقر على الطبقات ---
 export function markEventHandled(event?: Event) {
   if (event) (event as HandledMouseEvent)._handledByLayer = true;
 }
@@ -84,31 +121,7 @@ export function isEventHandled(event?: Event) {
   return Boolean(event && (event as HandledMouseEvent)._handledByLayer);
 }
 
-export function extractRouteCoordinates(data: unknown): [number, number][] {
-  if (!data || typeof data !== "object") return [];
-  const record = data as {
-    type?: string;
-    features?: Array<{ geometry?: { coordinates?: unknown } }>;
-    geometry?: { coordinates?: unknown };
-  };
-  const raw =
-    record.type === "FeatureCollection" && Array.isArray(record.features)
-      ? record.features.flatMap((feature) =>
-          Array.isArray(feature.geometry?.coordinates)
-            ? feature.geometry.coordinates
-            : [],
-        )
-      : Array.isArray(record.geometry?.coordinates)
-        ? record.geometry.coordinates
-        : [];
-  return raw.filter(
-    (pt): pt is [number, number] =>
-      Array.isArray(pt) &&
-      typeof pt[0] === "number" &&
-      typeof pt[1] === "number",
-  );
-}
-
+// --- الكاميرا وفلاتر الطبقات ---
 export function fitDamascusBounds(map: MapLibreMap | null, duration = 1000) {
   if (!map) return;
   map.fitBounds(DAMASCUS_BOUNDS, {
@@ -123,14 +136,14 @@ export function setPoiFilter(
   filter: FilterSpecification | null,
 ) {
   if (!map) return;
-  if (map.getLayer("places-poi-pins")) {
-    map.setFilter("places-poi-pins", filter);
-  }
-  if (map.getLayer("places-poi-labels")) {
-    map.setFilter("places-poi-labels", filter);
+  for (const layerId of POI_FILTER_LAYERS) {
+    if (map.getLayer(layerId)) {
+      map.setFilter(layerId, filter);
+    }
   }
 }
 
+// --- عناصر DOM لعلامات النقل ---
 export function createTerminalMarkerElement(
   label: string,
   color: string,

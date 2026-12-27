@@ -5,19 +5,23 @@
 
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
+const LOCAL_API_BASE_URL = 'http://127.0.0.1:8000/api';
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
+
 export function getApiBaseUrl(): string {
   if (process.env.NEXT_PUBLIC_API_URL) {
     return process.env.NEXT_PUBLIC_API_URL;
   }
-  if (typeof window !== 'undefined') {
-    // If running in browser and on local dev
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      return 'http://127.0.0.1:8000/api';
-    }
+
+  if (
+    typeof window !== 'undefined' &&
+    !LOCAL_HOSTNAMES.has(window.location.hostname)
+  ) {
     // Public tunnel: proxy API requests through the same origin.
     return `${BASE_PATH}/api`;
   }
-  return 'http://127.0.0.1:8000/api';
+
+  return LOCAL_API_BASE_URL;
 }
 
 /**
@@ -35,9 +39,8 @@ export function getAssetPath(path: string): string {
  * Required by MapLibre GL for style specifications, sprites, glyphs, and Web Workers.
  */
 export function getAssetUrl(path: string): string {
-  const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}${BASE_PATH}${cleanPath}`;
-  }
-  return `${BASE_PATH}${cleanPath}`;
+  const assetPath = getAssetPath(path);
+  return typeof window !== 'undefined'
+    ? `${window.location.origin}${assetPath}`
+    : assetPath;
 }
