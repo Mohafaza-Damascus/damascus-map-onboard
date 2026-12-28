@@ -7,19 +7,14 @@ import {
   MapPin,
   Building2,
   Bus,
-  GraduationCap,
-  Hospital,
   Landmark,
-  Sparkles,
-  Wrench,
-  Shield,
-  Coins,
   Navigation,
   Loader2,
   Route,
   Home,
-  Moon,
+
 } from 'lucide-react';
+import { getCategoryIconEntry } from '@/lib/places/category-icons';
 import {
   fetchSearchResults,
   type SearchCountsData,
@@ -75,22 +70,6 @@ const TYPE_ICON_MAP: Partial<Record<SearchItemType, IconEntry>> = {
   bus: { Icon: Bus, className: 'w-4 h-4 text-[#3a6962]' },
 };
 
-const CATEGORY_ICON_MAP: Record<string, IconEntry> = {
-  healthcare: { Icon: Hospital, className: 'w-4 h-4 text-[#e63946]' },
-  education: { Icon: GraduationCap, className: 'w-4 h-4 text-[#1d3557]' },
-  government: {
-    Icon: Landmark,
-    className: 'w-4 h-4 text-[#064239] dark:text-emerald-400',
-  },
-  religious: { Icon: Moon, className: 'w-4 h-4 text-[#0d9488]' },
-  tourism: { Icon: Sparkles, className: 'w-4 h-4 text-[#c8a76a]' },
-  'public-services': { Icon: Wrench, className: 'w-4 h-4 text-[#457b9d]' },
-  security: {
-    Icon: Shield,
-    className: 'w-4 h-4 text-[#04352e] dark:text-emerald-400',
-  },
-  economy: { Icon: Coins, className: 'w-4 h-4 text-[#2d6a4f]' },
-};
 
 const DEFAULT_BADGE: BadgeConfig = {
   label: 'منشأة',
@@ -125,12 +104,7 @@ function getResultIcon(item: SearchResultItem) {
   const typeEntry = Object.prototype.hasOwnProperty.call(TYPE_ICON_MAP, item.type)
     ? TYPE_ICON_MAP[item.type]
     : undefined;
-  const categoryEntry =
-    !typeEntry &&
-    item.category_slug &&
-    Object.prototype.hasOwnProperty.call(CATEGORY_ICON_MAP, item.category_slug)
-      ? CATEGORY_ICON_MAP[item.category_slug]
-      : undefined;
+  const categoryEntry = getCategoryIconEntry(item.category_slug);
   const { Icon, className } = typeEntry ?? categoryEntry ?? DEFAULT_PLACE_ICON;
 
   return <Icon className={className} />;
@@ -203,17 +177,27 @@ function SearchResultsPanel({
   return (
     <div
       id="map-search-panel"
-      className="fixed top-[135px] right-[999px] w-[min(360px,calc(100vw-2rem))] bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 overflow-hidden max-h-[65vh] flex flex-col animate-in fade-in slide-in-from-top-2 duration-200"
+    className="w-full bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 overflow-hidden max-h-[65vh] flex flex-col animate-in fade-in slide-in-from-top-2 duration-200"
       dir="rtl"
     >
       {/* تبويبات تصفية النتائج */}
-      <div className="flex items-center gap-1.5 p-2 sm:p-2.5 border-b border-[#064239]/10 bg-[#f7f4ed]/90 dark:bg-zinc-800/80 overflow-x-auto no-scrollbar shrink-0">
+      <div
+        onWheel={(e) => {
+          if (
+            e.currentTarget.scrollWidth > e.currentTarget.clientWidth &&
+            e.deltaY !== 0
+          ) {
+            e.currentTarget.scrollLeft -= e.deltaY;
+          }
+        }}
+        className="search-tabs-scroll flex items-center gap-1 p-2 border-b border-[#064239]/10 bg-[#f7f4ed]/90 dark:bg-zinc-800/80 overflow-x-auto touch-pan-x shrink-0"
+      >
         {filterTabs.map((tab) => (
           <button
             key={tab.key}
             type="button"
             onClick={() => onSelectTab(tab.key)}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex-1 min-w-fit px-1.5 py-1 rounded-lg text-[11px] font-bold text-center transition-all cursor-pointer whitespace-nowrap ${
               activeTab === tab.key
                 ? 'bg-[#064239] text-white shadow-xs'
                 : 'bg-white/70 dark:bg-zinc-700/60 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700'
@@ -274,7 +258,8 @@ function SearchEmptyState({ query }: { query: string }) {
     <div
       id="map-search-panel"
       dir="rtl"
-      className="fixed top-[135px] right-[999px] w-[min(278px,calc(100vw-2rem))] bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 px-4 py-3 text-right text-sm font-medium leading-7 text-[#064239] dark:text-zinc-200 whitespace-normal break-words animate-in fade-in slide-in-from-top-2 duration-200"
+   className="w-full bg-[#fdfbf7] dark:bg-zinc-900 rounded-2xl shadow-2xl border border-[#064239]/15 px-4 py-3 text-right text-sm font-medium leading-7 text-[#064239] dark:text-zinc-200 whitespace-normal break-words animate-in fade-in slide-in-from-top-2 duration-200"
+     
     >
       لم يتم العثور على نتائج تطابق &quot;{query}&quot; في دمشق
     </div>
@@ -505,8 +490,7 @@ export default function DamasceneSearchBar({
               <Loader2 className="absolute left-4 w-4 h-4 animate-spin text-[#064239]" />
             )}
           </div>
-        </div>
-      )}
+       
 
       {/* قائمة النتائج المنسدلة */}
       {showResultsPanel && (
@@ -524,6 +508,8 @@ export default function DamasceneSearchBar({
 
       {/* حالة عدم وجود نتائج */}
       {showEmptyState && <SearchEmptyState query={query} />}
+       </div>
+      )}
     </div>
   );
 }

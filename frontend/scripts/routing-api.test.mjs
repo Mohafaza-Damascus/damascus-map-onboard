@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchRoutingResult } from '../src/lib/routing-api.ts';
+import { fetchRoutingResult } from '../src/services/routing-api.ts';
 
 const origin = { lat: 33.5132, lon: 36.2954, title: 'البداية' };
 const destination = { lat: 33.5138, lon: 36.3127, title: 'الوجهة' };

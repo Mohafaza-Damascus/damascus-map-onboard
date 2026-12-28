@@ -38,7 +38,9 @@ const FOREGROUND_REFRESH_OPTIONS: PositionOptions = {
   maximumAge: 0,
   timeout: 10000,
 };
-
+const STALE_FIX_AGE_MS = 60_000;
+const COARSE_ACCURACY_METERS = 100;
+const WORSE_ACCURACY_RATIO = 2;
 function isGeolocationSupported() {
   return (
     typeof window !== "undefined" &&
@@ -125,6 +127,14 @@ export function useUserLocation(map: MapLibreMap | null) {
         accuracy: position.coords.accuracy,
         timestamp: position.timestamp || Date.now(),
       };
+
+const prev = latest.current;
+      const isMuchWorseRecentFix =
+        prev !== null &&
+        value.timestamp - prev.timestamp < STALE_FIX_AGE_MS &&
+      value.accuracy > COARSE_ACCURACY_METERS &&
+       value.accuracy > prev.accuracy * WORSE_ACCURACY_RATIO;
+      if (isMuchWorseRecentFix) return;
 
       latest.current = value;
       setLocation(value);

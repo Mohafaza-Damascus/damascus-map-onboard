@@ -1,39 +1,6 @@
-// ألوان الهوية البصرية المعتمدة من فيغما (Figma Design Tokens)
-export const FIGMA_TOKENS = {
-  // Green
-  green: '#064239',
-  greenDark: '#04352e',
-  greenDeep: '#032d27',
-  greenMedium: '#3a6962',
-  greenDarkAlt: '#07473c',
-  greenSoft: 'rgba(6, 66, 57, 0.68)',
-  greenSoftLight: 'rgba(6, 66, 57, 0.08)',
-  greenBorder: 'rgba(6, 66, 57, 0.2)',
 
-  // Gold
-  gold: '#c8a76a',
-  goldLight: '#ecc988',
-  goldDark: '#a58b5c',
-  goldAccent: '#b8912e',
-  goldMuted: '#b9a779',
-  goldSand: '#be9c5a',
-  goldPale: '#e8d098',
-
-  // Backgrounds & Surfaces
-  paper: '#f8f6f1',
-  white: '#ffffff',
-  cream: '#f7f4ed',
-  creamCultural: '#f5f1e8',
-  creamSoft: '#f3eddf',
-  cardBg: '#fdfbf7',
-  cardBgSoft: '#f4f8f6',
-
-  // Text
-  text: '#193b35',
-  textDark: '#064239',
-  textSdMuted: '#5a7a74',
-};
-
+// المصدر الأساسي لألوان الواجهة هو src/app/globals.css؛
+// تُحفظ قيم hex هنا مباشرةً لأن MapLibre (WebGL) لا يقرأ متغيرات CSS.
 export type ThemeKey = 'classic' | 'governorate';
 export type MapColorMode = 'light' | 'dark';
 
@@ -83,8 +50,8 @@ export const THEMES: Record<ThemeKey, ThemeConfig> = {
   governorate: {
     id: 'governorate',
     label: 'هوية المحافظة',
-    badgeBg: FIGMA_TOKENS.green,
-    badgeText: FIGMA_TOKENS.goldLight,
+    badgeBg: '#064239',
+    badgeText: '#ecc988',
     dotColor: '#a8d5a2',
     colors: {
       motorway: '#aeb7ba',
@@ -98,8 +65,8 @@ export const THEMES: Record<ThemeKey, ThemeConfig> = {
       background: '#edf0e9',
       building: '#f5f5f2',
       buildingOutline: '#d5d8d4',
-      text: FIGMA_TOKENS.text,
-      halo: FIGMA_TOKENS.white,
+      text: '#193b35',
+      halo: '#ffffff',
     },
   },
   // الهوية الحيادية

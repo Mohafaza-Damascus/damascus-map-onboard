@@ -14,7 +14,7 @@ import type { AdminAreaProperties } from "@/components/places/AdminAreaCard";
 import type { SearchResultItem } from "@/components/search/DamasceneSearchBar";
 import type { HoveredAdminArea } from "@/lib/map/admin-layers";
 import { THREE_D_VIDEO_URL } from "@/lib/map/map-helpers";
-
+import { ADMIN_LEVEL_MUNICIPALITY } from "@/lib/geo-utils";
 export type { HoveredAdminArea };
 
 interface MapOverlaysProps {
@@ -194,8 +194,8 @@ function AdminHoverTooltip({ area }: { area: HoveredAdminArea }) {
         </span>
         <div className="flex items-center gap-1.5 mt-0.5">
           <span className="text-[10px] font-bold text-[#c8a76a]">
-            {area.level === 9 ? "بلدية رسمية" : "حي سكني"}
-          </span>
+           {area.level === ADMIN_LEVEL_MUNICIPALITY ? "بلدية رسمية" : "حي سكني"}
+           </span>
           {area.neighborhoods_count !== undefined && (
             <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono">
               - {area.neighborhoods_count} أحياء

@@ -4,155 +4,21 @@
 /* ==========================================================================
    Theme Tokens
    ========================================================================== */
-
 :root {
-  /* Green */
-  --green: #064239;
-  --green-dark: #04352e;
-  --green-deep: #032d27;
-  --green-soft: rgba(6, 66, 57, 0.68);
-  --green-soft-light: rgba(6, 66, 57, 0.08);
-  --green-medium: #3a6962;
-  --green-dark-alt: #07473c;
-  --green-60: #064239c9;
-  --green-38: #06423963;
-
-  /* Gold */
-  --gold: #c8a76a;
-  --gold-light: #ecc988;
-  --gold-dark: #a58b5c;
-  --gold-accent: #b8912e;
-  --gold-muted: #b9a779;
-  --gold-hover: #d9b139;
-  --gold-sand: #be9c5a;
-  --gold-pale: #e8d098;
-
-  /* Stone — الحجر الدمشقي (visual identity option #edebe0) */
+  /* Stone — الحجر الدمشقي (مطلوب في scripts/run-unit-tests.mjs) */
   --stone: #edebe0;
-  --stone-dark: #d9d6c5;
-  --stone-deeper: #c4c0aa;
-  --stone-text: #4a4738;
 
-  /* Neutral backgrounds */
+  /* Base surface & text */
   --paper: #f8f6f1;
-  --white: #ffffff;
-  --cream: #f7f4ed;
-  --cream-cultural: #f5f1e8;
-  --paper-light: #fbfaf7;
-  --cream-soft: #f3eddf;
-  --cream-dark: #e8dcc8;
-  --card-bg: #fdfbf7;
-  --card-bg-light: #d1b87d1a;
-  --card-bg-soft: #f4f8f6;
-  --inactive-bg: #d8dfde;
-  --panel-bg: rgb(66, 45, 45);
-  --dark-card-bg: rgb(76, 78, 73);
-  --dark-bg: linear-gradient(135deg, #0f0f0f, #1a1a1a);
-
-  /* Text */
   --text: #193b35;
-  --text-dark: #064239;
-  --text-primary: #e6f0ee;
-  --text-muted: #71807c;
-  --text-muted-gold: #b0a27a;
-  --text-cultural: #173d37;
-  --text-cultural-muted: #6f7773;
-  --text-soft: rgba(6, 66, 57, 0.68);
-  --text-soft-muted: rgba(6, 66, 57, 0.42);
-  --text-green-79: rgba(6, 66, 57, 0.79);
-  --text-sd-muted: #5a7a74;
-
-  /* Borders */
-  --border: rgba(6, 66, 57, 0.14);
-  --border-soft: rgba(6, 66, 57, 0.12);
-  --border-white: rgba(255, 255, 255, 0.1);
-
-  /* Gradients */
-  --main-bg: linear-gradient(
-    156.64deg,
-    rgba(248, 245, 238, 0.5) 28.64%,
-    rgba(208, 187, 146, 0.2) 46.12%,
-    rgba(248, 245, 238, 0.5) 73.59%
-  );
-
-  --section-bg: linear-gradient(
-    132.26deg,
-    rgba(248, 245, 238, 0.2) 12.79%,
-    rgba(209, 184, 125, 0.2) 56.91%,
-    rgba(248, 245, 238, 0.2) 74.94%
-  );
-
-  --event-card-bg: linear-gradient(
-    90deg,
-    rgba(248, 245, 238, 0.28) 0%,
-    rgba(189, 157, 106, 0.28) 81.25%
-  );
-
-  --tab-gradient: linear-gradient(
-    90deg,
-    rgba(6, 66, 57, 0.7) 9.31%,
-    rgba(248, 245, 238, 0.6265) 51.76%,
-    rgba(6, 66, 57, 0.7) 100%
-  );
-
-  --gold-gradient: linear-gradient(180deg, #e8d098 0%, #be9c5a 100%);
-
-  /* Shadows */
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  --tab-inset-shadow: inset 0px 4px 4px 0px rgba(6, 66, 57, 0.788);
-
-  --background: var(--paper);
-  --foreground: var(--text);
 }
 
 /* Dark mode base tokens — يتم تفعيلها فقط عند اختيار الوضع الليلي */
 .dark {
   color-scheme: dark;
-
   --paper: #151b1b;
-  --white: #202827;
-  --cream: #1b2422;
-  --cream-cultural: #202a27;
-  --paper-light: #202927;
-  --cream-soft: #29332f;
-  --cream-dark: #35413b;
-
-  --card-bg: #202927;
-  --card-bg-soft: #26332f;
-  --inactive-bg: #35413b;
-
   --text: #e2e9e5;
-  --text-dark: #d6e4de;
-  --text-primary: #e6f0ee;
-  --text-muted: #a0ada7;
-  --text-cultural: #d6e4de;
-  --text-cultural-muted: #a0ada7;
-  --text-soft: rgba(226, 233, 229, 0.78);
-  --text-soft-muted: rgba(226, 233, 229, 0.48);
-  --text-green-79: rgba(226, 233, 229, 0.85);
-  --text-sd-muted: #a0b7ad;
-
-  --border: rgba(220, 235, 228, 0.14);
-  --border-soft: rgba(220, 235, 228, 0.1);
-
-  --background: var(--paper);
-  --foreground: var(--text);
-
-  --main-bg: linear-gradient(
-    156.64deg,
-    rgba(21, 27, 27, 0.95) 28.64%,
-    rgba(39, 54, 48, 0.9) 46.12%,
-    rgba(21, 27, 27, 0.95) 73.59%
-  );
-
-  --section-bg: linear-gradient(
-    132.26deg,
-    rgba(32, 41, 39, 0.9) 12.79%,
-    rgba(53, 65, 59, 0.8) 56.91%,
-    rgba(32, 41, 39, 0.9) 74.94%
-  );
 }
-
 /* ==========================================================================
    Base, Selection & Mobile Ergonomics
    ========================================================================== */
@@ -268,7 +134,8 @@ body {
   top: max(12px, env(safe-area-inset-top, 0px));
   inset-inline: 16px;
   z-index: 30;
-  width: 1150px;
+  width: auto;
+  max-width: 1150px;
   margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -282,7 +149,9 @@ body {
   box-shadow: 0 12px 40px rgba(6, 66, 57, 0.12);
   pointer-events: auto;
 }
-
+.map-topbar:has(.map-search-below) {
+  z-index: 45;
+}
 .map-glass-header {
   height: var(--map-topbar-content-height);
   box-sizing: border-box;
@@ -366,14 +235,14 @@ body {
 .map-header-theme {
   position: absolute;
   left: 45px;
-  margin-top: 20px;
   bottom: max(20px, env(safe-area-inset-bottom, 0px));
 }
 
 .map-header-categories {
   grid-area: categories;
-  width: 1200px;
-  padding-left: 170px;
+  width: 100%;
+  min-width: 0;
+ overflow: hidden;
   border-inline-start: 1px solid rgba(6, 66, 57, 0.07);
 }
 
@@ -397,7 +266,7 @@ body {
   height: auto;
   max-height: min(
     580px,
-    calc(200dvh - var(--map-card-top) - var(--map-card-bottom))
+    calc(100dvh - var(--map-card-top) - var(--map-card-bottom))
   );
   display: flex;
   flex-direction: column;
@@ -458,7 +327,7 @@ body {
   max-width: calc(100vw - 32px);
   height: auto;
   max-height: calc(
-    110dvh - var(--routing-panel-top) - var(--routing-panel-bottom)
+    100dvh - var(--routing-panel-top) - var(--routing-panel-bottom)
   );
   display: flex;
   flex-direction: column;
@@ -569,11 +438,31 @@ body {
   background-clip: padding-box;
 }
 
+.search-tabs-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 167, 106, 0.65) transparent;
+}
+
+.search-tabs-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.search-tabs-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.search-tabs-scroll::-webkit-scrollbar-thumb {
+  background: rgba(200, 167, 106, 0.55);
+  border-radius: 20px;
+}
 .map-search-below {
-  position: fixed;
-  top: 88px;
-  right: 1000px;
-  width: min(270px, calc(100vw - 28px));
+ position: absolute;
+ top: calc(100% + 19px);
+  left: 0;
+  width: min(360px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   z-index: 100;
   pointer-events: auto;
   animation: searchDropIn 200ms ease-out;
@@ -611,7 +500,9 @@ body {
     gap: 6px;
     padding: 6px;
   }
-
+ .map-search-below {
+    top: calc(100% + 13px);
+  }
   .map-glass-header {
     grid-template-columns: 34px minmax(0, 1fr);
     gap: 2px;

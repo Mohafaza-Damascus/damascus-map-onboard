@@ -15,7 +15,11 @@ import {
   loadAdminAreas,
   type AdminAreasGeoJSON,
 } from "@/services/map-data-api";
-import { getChildNeighborhoods, getFeatureBounds } from "@/lib/geo-utils";
+import {
+   ADMIN_LEVEL_NEIGHBORHOOD,
+   getChildNeighborhoods,
+   getFeatureBounds,
+ } from "@/lib/geo-utils";
 import { fitDamascusBounds, getGeoJSONSource } from "@/lib/map/map-helpers";
 
 type AdminFeature = AdminAreasGeoJSON["features"][number];
@@ -268,7 +272,7 @@ export function useAdminSelection({
       const cleanName = neighName.replace(/^حي\s*/, "").trim();
       const feat = adminGeoJsonRef.current.features.find(
         (f) =>
-          f.properties.level === 10 &&
+          f.properties.level === ADMIN_LEVEL_NEIGHBORHOOD &&
           (f.properties.name_ar === cleanName ||
             f.properties.name_ar.includes(cleanName) ||
             cleanName.includes(f.properties.name_ar)),

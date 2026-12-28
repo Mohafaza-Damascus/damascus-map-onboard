@@ -1,6 +1,6 @@
 import { getAssetPath } from "@/services/api-config";
 import type { PlaceDetailData } from "@/components/places/PlaceDetailDrawer";
-
+export type PlaceMediaItem = PlaceDetailData["media"][number];
 const UMAYYAD_MOSQUE_PLACEHOLDER =
   "https://upload.wikimedia.org/wikipedia/commons/d/d5/Umayyad_Mosque%2C_Damascus.jpg";
 const CITY_TRANSIT_PLACEHOLDER =
@@ -27,7 +27,7 @@ export const DEFAULT_PLACEHOLDERS: Record<string, string> = {
     "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=800&q=80",
   education:
     "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=800&q=80",
-  government: getAssetPath("/damascus_government_cover.png"),
+"damascus-governorate": getAssetPath("/damascus_government_cover.png"),
   religious: UMAYYAD_MOSQUE_PLACEHOLDER,
   tourism: CITY_TRANSIT_PLACEHOLDER,
   "public-services":
@@ -39,6 +39,10 @@ export const DEFAULT_PLACEHOLDERS: Record<string, string> = {
   transportation: CITY_TRANSIT_PLACEHOLDER,
   default: UMAYYAD_MOSQUE_PLACEHOLDER,
 };
+
+export function getPlaceholderUrl(categorySlug: string): string {
+  return DEFAULT_PLACEHOLDERS[categorySlug] || DEFAULT_PLACEHOLDERS.default;
+}
 
 export function getEmbedVideoUrl(url: string): string | null {
   if (!url) return null;

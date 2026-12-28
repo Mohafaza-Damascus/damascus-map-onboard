@@ -62,7 +62,10 @@ import { loadCategories } from "@/services/map-data-api";
 import AdminAreaCard, {
   AdminAreaProperties,
 } from "@/components/places/AdminAreaCard";
-
+import {
+  ADMIN_LEVEL_MUNICIPALITY,
+  ADMIN_LEVEL_NEIGHBORHOOD,
+} from "@/lib/geo-utils";
 const subscribeColorMode = (onStoreChange: () => void) => {
   const onStorage = (e: StorageEvent) => {
     if (e.key === COLOR_MODE_KEY) onStoreChange();
@@ -139,7 +142,6 @@ export default function MapViewer() {
     selectedPlaceRef,
     closePlace,
     resetPlaceCamera,
-    handleZoomToPlace,
   } = useSelectedPlace({
     mapInstanceRef,
     poiDataRef,
@@ -181,10 +183,8 @@ export default function MapViewer() {
     selectedArea,
     setSelectedArea,
     selectedMunicipality,
-    setSelectedMunicipality,
     activeAdminSector,
     selectedNeighborhood,
-    setSelectedNeighborhood,
     hoveredAdminArea,
     setHoveredAdminArea,
     adminFeatures,
@@ -641,7 +641,7 @@ export default function MapViewer() {
     if (
       item.type === "municipality" ||
       (item.type === "area" &&
-        (item.level === 9 ||
+       (item.level === ADMIN_LEVEL_MUNICIPALITY ||
           item.title.startsWith("دائرة") ||
           item.title.startsWith("بلدية")))
     ) {
@@ -654,7 +654,7 @@ export default function MapViewer() {
         name_ar: item.title,
         name_en: "",
         code: item.code || "",
-        level: 9,
+        level: ADMIN_LEVEL_MUNICIPALITY,
         level_name: "بلدية",
       };
       handleSelectMunicipality(props, feat);
@@ -663,7 +663,7 @@ export default function MapViewer() {
 
     if (
       item.type === "neighborhood" ||
-      (item.type === "area" && item.level === 10)
+      (item.type === "area" && item.level === ADMIN_LEVEL_NEIGHBORHOOD)
     ) {
       handleSelectCommandCategory(null);
       setShowAdminAreas(true);
@@ -677,7 +677,7 @@ export default function MapViewer() {
         name_ar: item.title,
         name_en: "",
         code: item.code || "",
-        level: 10,
+        level: ADMIN_LEVEL_NEIGHBORHOOD,
         level_name: "حي",
         parent_id: parentId,
         parent_name_ar: parentMun?.properties?.name_ar,
@@ -801,7 +801,7 @@ export default function MapViewer() {
           setSelectedPlace(null);
           setRoutingDestination(dest);
         }}
-        onZoomToPlace={handleZoomToPlace}
+       
         onSelectNeighborhood={handleSelectNeighborhoodByName}
       />
 

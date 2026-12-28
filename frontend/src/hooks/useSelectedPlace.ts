@@ -104,23 +104,6 @@ export function useSelectedPlace({
     }
   }, [mapInstanceRef, resetPlaceCamera]);
 
-  const handleZoomToPlace = useCallback(
-    (lat: number, lon: number) => {
-      const map = mapInstanceRef.current;
-      if (!map) return;
-
-      map.flyTo({
-        center: [lon, lat],
-        zoom: PLACE_FOCUS_ZOOM,
-        essential: true,
-        duration: 1400,
-        padding: isDesktopViewport()
-          ? { left: 240, right: 0, top: 0, bottom: 0 }
-          : { left: 0, right: 0, top: 0, bottom: 180 },
-      });
-    },
-    [mapInstanceRef],
-  );
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -249,6 +232,6 @@ export function useSelectedPlace({
     selectedPlaceRef,
     closePlace,
     resetPlaceCamera,
-    handleZoomToPlace,
+   
   };
 }

@@ -10,7 +10,11 @@ import type {
 import type { MutableRefObject } from "react";
 import type { AdminAreaProperties } from "@/components/places/AdminAreaCard";
 import type { AdminAreasGeoJSON } from "@/services/map-data-api";
-import { labelAreaMask } from "@/lib/geo-utils";
+import {
+   ADMIN_LEVEL_MUNICIPALITY,
+   ADMIN_LEVEL_NEIGHBORHOOD,
+   labelAreaMask,
+ } from "@/lib/geo-utils";
 import { isEventHandled, markEventHandled } from "@/lib/map/map-helpers";
 
 type AdminFeature = AdminAreasGeoJSON["features"][number];
@@ -64,8 +68,8 @@ const BASE_INTERACTIVE_CLICK_LAYERS = [
 
 const NO_MATCH_FILTER: ExpressionSpecification = ["==", ["get", "id"], -1];
 const LEVEL_8_FILTER: ExpressionSpecification = ["==", ["get", "level"], 8];
-const LEVEL_9_FILTER: ExpressionSpecification = ["==", ["get", "level"], 9];
-const LEVEL_10_FILTER: ExpressionSpecification = ["==", ["get", "level"], 10];
+const LEVEL_9_FILTER: ExpressionSpecification = ["==", ["get", "level"], ADMIN_LEVEL_MUNICIPALITY];
+const LEVEL_10_FILTER: ExpressionSpecification =["==", ["get", "level"], ADMIN_LEVEL_NEIGHBORHOOD];
 
 export interface HoveredAdminArea {
   name_ar: string;
@@ -549,7 +553,7 @@ function bindAdminEvents(deps: SetupAdminLayersDeps) {
 
     setHoveredAdminArea({
       name_ar: p.name_ar,
-      level: 9,
+      level: ADMIN_LEVEL_MUNICIPALITY,
       neighborhoods_count: childCount,
       point: { x: e.point.x, y: e.point.y },
     });
@@ -623,7 +627,7 @@ function bindAdminEvents(deps: SetupAdminLayersDeps) {
     const p = feat.properties as AdminAreaProperties;
     setHoveredAdminArea({
       name_ar: p.name_ar,
-      level: 10,
+      level: ADMIN_LEVEL_NEIGHBORHOOD,
       parent_name_ar: p.parent_name_ar,
       point: { x: e.point.x, y: e.point.y },
     });
@@ -770,7 +774,7 @@ function buildAreasByLevel(
 ): AdminFeature[][] {
   const municipalities = adminFeatures.filter(
     ({ properties: p }) =>
-      p.level === 9 &&
+      p.level === ADMIN_LEVEL_MUNICIPALITY &&
       (selectedMunicipality
         ? p.id === selectedMunicipality.id
         : !activeAdminSector || p.parent_id === activeAdminSector.id),
@@ -782,7 +786,7 @@ function buildAreasByLevel(
     municipalities,
     adminFeatures.filter(
       ({ properties: p }) =>
-        p.level === 10 &&
+      p.level === ADMIN_LEVEL_NEIGHBORHOOD &&
         ((!selectedMunicipality && !activeAdminSector) ||
           (p.parent_id !== undefined && municipalityIds.has(p.parent_id))),
     ),

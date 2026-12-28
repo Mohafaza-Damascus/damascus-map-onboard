@@ -6,20 +6,15 @@ import {
   Layers,
   ChevronDown,
   ChevronUp,
-  Hospital,
-  GraduationCap,
-  Landmark,
-  Sparkles,
-  Wrench,
-  Shield,
-  Coins,
-  Bus,
   Eye,
   EyeOff,
   X,
-  Moon,
+  Bus
 } from 'lucide-react';
-
+import {
+  getCategoryIconEntry,
+  type CategoryIconEntry,
+} from '@/lib/places/category-icons';
 export interface SubcategoryInfo {
   id: number;
   slug: string;
@@ -57,41 +52,20 @@ interface LayersPanelProps {
   onToggleTransitLines: () => void;
 }
 
-interface CategoryIconEntry {
-  Icon: typeof Layers;
-  className: string;
-}
+
 
 const DEFAULT_CATEGORY_ICON: CategoryIconEntry = {
   Icon: Layers,
   className: 'w-4 h-4 text-[#064239] dark:text-emerald-400',
 };
 
-const CATEGORY_ICONS: Record<string, CategoryIconEntry> = {
-  healthcare: { Icon: Hospital, className: 'w-4 h-4 text-[#e63946]' },
-  education: { Icon: GraduationCap, className: 'w-4 h-4 text-[#1d3557]' },
-  government: {
-    Icon: Landmark,
-    className: 'w-4 h-4 text-[#064239] dark:text-emerald-400',
-  },
-  religious: { Icon: Moon, className: 'w-4 h-4 text-[#0d9488]' },
-  tourism: { Icon: Sparkles, className: 'w-4 h-4 text-[#c8a76a]' },
-  'public-services': { Icon: Wrench, className: 'w-4 h-4 text-[#457b9d]' },
-  security: {
-    Icon: Shield,
-    className: 'w-4 h-4 text-[#04352e] dark:text-emerald-400',
-  },
-  economy: { Icon: Coins, className: 'w-4 h-4 text-[#2d6a4f]' },
-  transportation: { Icon: Bus, className: 'w-4 h-4 text-[#3a6962]' },
-};
+
 
 const emptySubscribe = () => () => {};
 
 function getCategoryIcon(slug: string) {
   const { Icon, className } =
-    (Object.prototype.hasOwnProperty.call(CATEGORY_ICONS, slug)
-      ? CATEGORY_ICONS[slug]
-      : undefined) ?? DEFAULT_CATEGORY_ICON;
+   getCategoryIconEntry(slug) ?? DEFAULT_CATEGORY_ICON;
   return <Icon className={className} />;
 }
 

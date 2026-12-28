@@ -42,7 +42,7 @@ export default function MapFloatingControls({
 
   return (
     <div
-      className="fixed sm:absolute sm:bottom-1 right-3 sm:right-4 z-20 flex flex-col items-start gap-2 sm:gap-2.5 pb-safe pointer-events-none"
+      className="absolute bottom-5 right-3 sm:bottom-1 sm:right-4 z-20 flex flex-col items-start gap-2 sm:gap-2.5 pb-safe pointer-events-none"
       dir="rtl"
     >
       <UserLocationButton

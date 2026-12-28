@@ -10,7 +10,7 @@ if (process.env.RAILWAY_ENVIRONMENT_NAME && !process.env.BACKEND_ORIGIN) {
 
 const nextConfig: NextConfig = {
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
-  allowedDevOrigins: ["*.ngrok-free.dev", "*.ngrok-free.app"],
+  allowedDevOrigins: ["*.ngrok-free.dev", "*.ngrok-free.app", "192.168.1.75"],
   devIndicators: false,
   skipTrailingSlashRedirect: true,
   async rewrites() {

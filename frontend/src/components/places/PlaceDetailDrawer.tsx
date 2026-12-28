@@ -21,11 +21,12 @@ import {
   Maximize2,
 } from "lucide-react";
 import {
-  DEFAULT_PLACEHOLDERS,
   formatCleanAddress,
   getEmbedVideoUrl,
+  getPlaceholderUrl,
   getVideoThumbnail,
   hasOpeningHours,
+  type PlaceMediaItem,
 } from "@/lib/places/place-detail-utils";
 import PlaceContactList from "@/components/places/PlaceContactList";
 import PlaceMediaLightbox from "@/components/places/PlaceMediaLightbox";
@@ -75,7 +76,7 @@ export interface PlaceDetailData {
   }>;
 }
 
-type PlaceMediaItem = PlaceDetailData["media"][number];
+
 
 interface PlaceDetailDrawerProps {
   place: PlaceDetailData | null;
@@ -85,7 +86,7 @@ interface PlaceDetailDrawerProps {
     lon: number;
     title: string;
   }) => void;
-  onZoomToPlace: (lat: number, lon: number) => void;
+  
   onSelectNeighborhood?: (neighborhoodName: string) => void;
 }
 
@@ -99,9 +100,7 @@ const EXTERNAL_LINK_PROPS = {
   rel: "noopener noreferrer",
 } as const;
 
-function getPlaceholderUrl(categorySlug: string): string {
-  return DEFAULT_PLACEHOLDERS[categorySlug] || DEFAULT_PLACEHOLDERS.default;
-}
+
 
 function buildLocationShareUrl(place: PlaceDetailData): string {
   const latitude = place.location?.latitude;
@@ -144,7 +143,7 @@ function HeroMediaContent({
       <video
         src={activeMedia.url}
         className="w-full h-full object-cover pointer-events-none"
-        poster={DEFAULT_PLACEHOLDERS[categorySlug]}
+        poster={getPlaceholderUrl(categorySlug)}
       />
     );
   }

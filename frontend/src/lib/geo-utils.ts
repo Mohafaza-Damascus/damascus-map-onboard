@@ -27,8 +27,8 @@ interface BoundedPolygon {
   bounds: LngLatBoundsLike;
 }
 
-const ADMIN_LEVEL_MUNICIPALITY = 9;
-const ADMIN_LEVEL_NEIGHBORHOOD = 10;
+export const ADMIN_LEVEL_MUNICIPALITY = 9;
+export const ADMIN_LEVEL_NEIGHBORHOOD = 10;
 const MIN_LINEAR_RING_POSITIONS = 4;
 const LONGITUDE_BAND_COUNT = 8;
 const MASK_BOUNDS_PADDING_DEG = 0.001;

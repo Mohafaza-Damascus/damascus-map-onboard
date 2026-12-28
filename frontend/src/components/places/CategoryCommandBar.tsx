@@ -1,22 +1,14 @@
 "use client";
 
-import type { WheelEvent } from "react";
 import {
-  Hospital,
-  GraduationCap,
-  Landmark,
-  Sparkles,
-  Wrench,
-  Shield,
-  Coins,
-  Bus,
-  MapPin,
-  ChevronRight,
-  Check,
-  Moon,
-  Trees,
-} from "lucide-react";
+  useRef,
+  type MouseEvent,
+  type PointerEvent,
+  type WheelEvent,
+} from "react";
+import { MapPin, ChevronRight, Check } from "lucide-react";
 import type { CategoryInfo } from "@/components/map/LayersPanel";
+import { getCategoryIconEntry } from "@/lib/places/category-icons";
 
 interface SectorOption {
   slug: string;
@@ -34,32 +26,92 @@ interface CategoryCommandBarProps {
   onSelectSector: (sectorSlug: string | null) => void;
 }
 
-const CATEGORY_ICON_MAP: Record<string, typeof MapPin> = {
-  culture: Landmark,
-  "public-facilities": Trees,
-  healthcare: Hospital,
-  education: GraduationCap,
-  government: Landmark,
-  religious: Moon,
-  tourism: Sparkles,
-  transportation: Bus,
-  "public-services": Wrench,
-  security: Shield,
-  economy: Coins,
-};
-
 function getCategoryIcon(slug: string, className = "w-3.5 h-3.5") {
-  const Icon =
-    (Object.prototype.hasOwnProperty.call(CATEGORY_ICON_MAP, slug)
-      ? CATEGORY_ICON_MAP[slug]
-      : undefined) ?? MapPin;
+  const Icon = getCategoryIconEntry(slug)?.Icon ?? MapPin;
   return <Icon className={className} />;
 }
 
-function handleHorizontalWheel(e: WheelEvent<HTMLDivElement>) {
-  if (e.deltaY !== 0) {
-    e.currentTarget.scrollLeft += e.deltaY;
-  }
+function useHorizontalScroll() {
+  const dragRef = useRef({
+    active: false,
+    dragged: false,
+    pointerId: -1,
+    startX: 0,
+    startScrollLeft: 0,
+  });
+
+  const onWheel = (e: WheelEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+      el.scrollLeft -= e.deltaY;
+    }
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if (el.scrollWidth <= el.clientWidth) return;
+
+    dragRef.current = {
+      active: true,
+      dragged: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    if (!state.active || state.pointerId !== e.pointerId) return;
+
+    const el = e.currentTarget;
+    const dx = e.clientX - state.startX;
+    if (!state.dragged) {
+      if (Math.abs(dx) < 5) return;
+      state.dragged = true;
+      el.setPointerCapture?.(e.pointerId);
+      el.style.cursor = "grabbing";
+    }
+
+    el.scrollLeft = state.startScrollLeft - dx;
+  };
+
+  const endDrag = (e: PointerEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    if (!state.active || state.pointerId !== e.pointerId) return;
+
+    const el = e.currentTarget;
+    const wasDragged = state.dragged;
+    state.active = false;
+    el.style.cursor = "";
+    if (el.hasPointerCapture?.(e.pointerId)) {
+      el.releasePointerCapture(e.pointerId);
+    }
+    if (wasDragged) {
+      window.setTimeout(() => {
+        state.dragged = false;
+      }, 0);
+    }
+  };
+
+  const onClickCapture = (e: MouseEvent<HTMLDivElement>) => {
+    if (!dragRef.current.dragged) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragRef.current.dragged = false;
+  };
+
+  return {
+    onWheel,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+    onLostPointerCapture: endDrag,
+    onClickCapture,
+  };
 }
 
 function dedupeSectors(sectors: SectorOption[]): SectorOption[] {
@@ -80,7 +132,7 @@ function FilterChip({ label, selected, onClick }: FilterChipProps) {
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`shrink-0 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+      className={`shrink-0 h-8 sm:h-9 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
         selected
           ? "bg-[#064239] text-[#f7f4ed] ring-2 ring-[#c8a76a] scale-[1.02]"
           : "bg-[#fdfbf7]/95 dark:bg-zinc-900/95 text-zinc-700 dark:text-zinc-200 border border-[#064239]/15 hover:bg-[#edebe0] hover:text-[#064239]"
@@ -111,6 +163,8 @@ function SubcategoryBar({
   onSelectSubcategory,
   onSelectSector,
 }: SubcategoryBarProps) {
+  const scrollProps = useHorizontalScroll();
+
   const subcategories = category.subcategories ?? [];
   const activeSubcategory = subcategories.find(
     (sub) => sub.slug === selectedSubcategorySlug,
@@ -140,7 +194,7 @@ function SubcategoryBar({
 
   return (
     <div
-      className="flex items-center gap-1.5 sm:gap-2 px-1 max-w-full w-max mx-auto h-full select-none"
+      className="flex items-center gap-1.5 sm:gap-2 px-1 max-w-full min-w-0 w-max mx-auto h-full select-none"
       dir="rtl"
     >
       {/* زر العودة ثابت أثناء تمرير الفئات الفرعية */}
@@ -148,7 +202,7 @@ function SubcategoryBar({
         <button
           type="button"
           onClick={handleBack}
-          className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl hover:bg-red text-[#c8a76a] hover:bg-[#c8a76a]/10 flex items-center justify-center cursor-pointer active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8a76a]"
+          className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-[#c8a76a] hover:bg-[#c8a76a]/10 flex items-center justify-center cursor-pointer active:scale-95 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c8a76a]"
           title="العودة لعرض كافة الفئات"
           aria-label="العودة لعرض كافة الفئات"
         >
@@ -159,10 +213,10 @@ function SubcategoryBar({
       {/* فاصل رأسي أنيق بين الأزرار الثابتة وقائمة التمرير */}
       <div className="h-5 w-px bg-[#064239]/15 dark:bg-white/10 shrink-0" />
 
-      {/* شريط التصنيفات الفرعية القابل للتمرير بأريحية تامة دون إخفاء الأزرار الثابتة */}
+      {/* شريط التصنيفات الفرعية القابل للتمرير بالسحب أو عجلة الماوس */}
       <div
-        onWheel={handleHorizontalWheel}
-        className="flex-1 min-w-0 h-full flex items-center overflow-x-auto no-scrollbar scroll-smooth overscroll-x-contain touch-pan-x"
+        {...scrollProps}
+        className="flex-1 min-w-0 h-full flex items-center overflow-x-auto overflow-y-hidden no-scrollbar overscroll-x-contain touch-pan-x"
         dir="rtl"
       >
         <div className="flex items-center gap-1.5 sm:gap-2 px-1 min-w-max justify-start py-0.5">
@@ -226,9 +280,15 @@ function MainCategoriesBar({
   categories,
   onSelectCategory,
 }: MainCategoriesBarProps) {
+  const scrollProps = useHorizontalScroll();
+
   return (
-    <div onWheel={handleHorizontalWheel} className="" dir="rtl">
-      <div className="flex items-center gap-1.5 sm:gap-2 px-1 sm:px-2 min-w-max justify-start sm:justify-center sm:mx-auto py-0.5">
+    <div
+      {...scrollProps}
+      className="w-full min-w-0 h-full flex items-center overflow-x-auto overflow-y-hidden no-scrollbar overscroll-x-contain touch-pan-x"
+      dir="rtl"
+    >
+      <div className="flex items-center gap-1.5 sm:gap-2 px-1 sm:px-2 min-w-max mx-auto py-0.5">
         {categories.map((cat) => (
           <button
             key={cat.slug}
@@ -265,7 +325,7 @@ export default function CategoryCommandBar({
   );
 
   return (
-    <div className="w-full h-10 sm:h-11 flex items-center justify-center relative select-none">
+    <div className="w-full min-w-0 h-10 sm:h-11 flex items-center justify-center overflow-hidden relative select-none">
       {activeCategory ? (
         <SubcategoryBar
           category={activeCategory}

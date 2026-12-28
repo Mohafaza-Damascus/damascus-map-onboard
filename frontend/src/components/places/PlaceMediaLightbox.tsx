@@ -2,19 +2,20 @@
 
 import { useEffect, type MouseEvent } from "react";
 import { X, Video, ChevronLeft, ChevronRight } from "lucide-react";
-import type { PlaceDetailData } from "@/components/places/PlaceDetailDrawer";
 import {
-  DEFAULT_PLACEHOLDERS,
   getEmbedVideoUrl,
+  getPlaceholderUrl,
   getVideoThumbnail,
+  type PlaceMediaItem,
 } from "@/lib/places/place-detail-utils";
 
-type PlaceMediaItem = PlaceDetailData["media"][number];
+
+
 
 interface PlaceMediaLightboxProps {
   title: string;
   categorySlug: string;
-  media: PlaceDetailData["media"];
+ media: PlaceMediaItem[];
   activeIndex: number;
   onChangeIndex: (index: number) => void;
   onClose: () => void;
@@ -29,8 +30,7 @@ const getPreviousIndex = (current: number, total: number) =>
 const getNextIndex = (current: number, total: number) =>
   current < total - 1 ? current + 1 : 0;
 
-const getPlaceholderUrl = (categorySlug: string) =>
-  DEFAULT_PLACEHOLDERS[categorySlug] || DEFAULT_PLACEHOLDERS.default;
+
 
 const stopPropagation = (e: MouseEvent<HTMLDivElement>) => {
   e.stopPropagation();

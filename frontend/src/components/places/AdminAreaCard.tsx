@@ -1,9 +1,10 @@
 "use client";
 
 import { Landmark, X, ChevronLeft } from "lucide-react";
-
-const ADMIN_LEVEL_MUNICIPALITY = 9;
-const ADMIN_LEVEL_NEIGHBORHOOD = 10;
+import {
+   ADMIN_LEVEL_MUNICIPALITY,
+   ADMIN_LEVEL_NEIGHBORHOOD,
+ } from "@/lib/geo-utils";
 
 export interface AdminAreaProperties {
   id: number;

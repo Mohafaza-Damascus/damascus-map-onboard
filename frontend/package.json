@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types scripts/run-unit-tests.mjs",
+    "test": "node --experimental-strip-types --test scripts/run-unit-tests.mjs scripts/opening-hours.test.mjs scripts/places-refresh.test.mjs scripts/routing-api.test.mjs scripts/test-database-map-style.mjs",
     "test:places": "node --experimental-strip-types scripts/places-refresh.test.mjs",
     "lint": "eslint"
   },
