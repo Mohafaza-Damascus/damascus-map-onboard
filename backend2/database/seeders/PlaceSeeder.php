@@ -41,6 +41,7 @@ class PlaceSeeder extends Seeder
         DB::transaction(function (): void {
             $this->importAtms();
             $this->importBanks();
+            $this->importFinanceMinistryEntities();
             $this->importChurches();
             $this->importMosques();
             $this->importReligiousCenters();
@@ -402,6 +403,31 @@ class PlaceSeeder extends Seeder
                     'sector' => $entry['sector'] ?? 'private',
                     'is_visible' => true,
                     'is_verified' => false,
+                ]
+            );
+        });
+    }
+
+    private function importFinanceMinistryEntities(): void
+    {
+        $this->importRows('finance_ministry_entities.json', function ($entry) {
+            return $this->row(
+                $entry['name'],
+                $entry['latitude'] ?? null,
+                $entry['longitude'] ?? null,
+                $entry['category'] ?? null,
+                $entry['subcategory'] ?? null,
+                [
+                    'location_text' => $entry['address'] ?? '',
+                    'description' => $entry['services'] ?? '',
+                    'sector' => 'Public',
+                    'is_visible' => true,
+                    'is_verified' => true,
+                    '_contacts' => [
+                        'phone' => $entry['phones'] ?? '',
+                        'fax' => $entry['fax'] ?? '',
+                        'email' => $entry['email'] ?? '',
+                    ],
                 ]
             );
         });

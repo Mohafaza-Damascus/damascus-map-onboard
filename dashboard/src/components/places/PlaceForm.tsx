@@ -12,7 +12,11 @@ const contactMessage = (type: string, value: string) => {
   if (!value) return ''
   if (type === 'phone') return /^[0-9]{7}$/.test(value) ? '' : 'أدخل رقم هاتف من 7 أرقام.'
   if (type === 'mobile' || type === 'whatsapp') return /^09[0-9]{8}$/.test(value) ? '' : 'أدخل 10 أرقام تبدأ بـ 09.'
-  if (type === 'email') return /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@gmail\.com$/i.test(value) ? '' : 'أدخل بريدًا إلكترونيًا صحيحًا ينتهي بـ @gmail.com.'
+  if (type === 'email') {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+      ? ''
+      : 'أدخل بريدًا إلكترونيًا صحيحًا.';
+  }
   const domain = ({ facebook: 'facebook.com', instagram: 'instagram.com', telegram: 't.me' } as Record<string, string>)[type]
   if (type !== 'website' && !domain) return ''
   try {
@@ -129,7 +133,7 @@ export default function PlaceForm({ metadata, hierarchy, initial, onSaved, onCan
         <h3 className="form-section-title"><span>2</span> الموقع على الخريطة</h3>
         <p>انقر على موقع المنشأة في الخريطة لتعبئة الإحداثيات تلقائيًا. يمكنك تعديلها يدويًا إن كانت متوفرة لديك.</p>
         <a className="location-jump" href="#place-location-map">انتقل إلى الخريطة لتحديد الموقع ←</a>
-        <div className="places-row coordinate-fields">{(['latitude', 'longitude'] as const).map((key, i) => <label key={key}>{i === 0 ? 'خط العرض *' : 'خط الطول *'}<input {...field(key, i === 0 ? 'خط العرض' : 'خط الطول')} required type="number" step="any" min={i === 0 ? -90 : -180} max={i === 0 ? 90 : 180} placeholder={i === 0 ? '33.513800' : '36.291300'} dir="ltr" value={Number.isFinite(form[key]) ? form[key] : ''} onChange={e => set(key, e.target.value === '' ? NaN : Number(e.target.value))} />{hint(key)}</label>)}</div>
+        <div className="places-row coordinate-fields">{(['longitude', 'latitude'] as const).map((key, i) => <label key={key}>{i === 0 ? 'خط العرض *' : 'خط الطول *'}<input {...field(key, i === 0 ? 'خط العرض' : 'خط الطول')} required type="number" step="any" min={i === 0 ? -90 : -180} max={i === 0 ? 90 : 180} placeholder={i === 0 ? '33.513800' : '36.291300'} dir="ltr" value={Number.isFinite(form[key]) ? form[key] : ''} onChange={e => set(key, e.target.value === '' ? NaN : Number(e.target.value))} />{hint(key)}</label>)}</div>
         <h3 className="form-section-title"><span>3</span> {initial ? 'تفاصيل إضافية' : 'ساعات العمل'} <small>اختيارية</small></h3>
         {initial ? <OpeningHoursEditor value={form.opening_hours} onChange={hours => set('opening_hours', hours)} /> : <WeeklyHoursEditor value={form.opening_hours} onChange={hours => set('opening_hours', hours)} />}
         {!initial && <h3 className="form-section-title"><span>4</span> تفاصيل إضافية <small>اختيارية</small></h3>}

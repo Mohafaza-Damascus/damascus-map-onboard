@@ -9,7 +9,7 @@ use stdClass;
  */
 final class PlaceContact
 {
-    private const KEYS = ['phone', 'mobile', 'short_number', 'whatsapp', 'email', 'website'];
+    private const KEYS = ['phone', 'mobile', 'short_number', 'whatsapp', 'email', 'website', 'fax'];
 
     /**
      * @param  iterable<object{type: string, value: string}>  $rows  بترتيب ثابت (id)

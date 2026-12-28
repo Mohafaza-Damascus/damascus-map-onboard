@@ -163,8 +163,8 @@
       },
       {
         "slug": "damascus-university",
-        "name_ar": "جامعة دمشق",
-        "name_en": "Damascus University"
+        "name_ar": "جامعات",
+        "name_en": "Universities"
       },
       {
         "slug": "colleges",
@@ -198,8 +198,8 @@
       },
       {
         "slug": "institutes",
-        "name_ar": "معاهد الشؤون الاجتماعية",
-        "name_en": "Social Affairs Institutes"
+        "name_ar": "معاهد مهنية",
+        "name_en": "Vocational Institutes"
       },
       {
         "slug": "kindegartens",
