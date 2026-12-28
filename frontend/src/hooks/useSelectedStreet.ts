@@ -1,10 +1,55 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type MutableRefObject } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { SearchResultItem } from "@/components/DamasceneSearchBar";
-import { getGeoJSONSource } from "@/lib/map-helpers";
+import type { SearchResultItem } from "@/components/search/DamasceneSearchBar";
+import { getGeoJSONSource } from "@/lib/map/map-helpers";
+
+const STREET_SOURCE_ID = "selected-street-source";
+const STREET_CASING_LAYER_ID = "selected-street-casing";
+const STREET_LINE_LAYER_ID = "selected-street-line";
+const STREET_LAYERS = [STREET_CASING_LAYER_ID, STREET_LINE_LAYER_ID];
+const STREET_FOCUS_ZOOM = 16.5;
+
+function setStreetLayersVisibility(map: MapLibreMap | null, visible: boolean) {
+  if (!map) return;
+  const visibility = visible ? "visible" : "none";
+  for (const id of STREET_LAYERS) {
+    if (map.getLayer(id)) {
+      map.setLayoutProperty(id, "visibility", visibility);
+    }
+  }
+}
+
+function initStreetLayers(map: MapLibreMap, data: GeoJSON.Feature) {
+  map.addSource(STREET_SOURCE_ID, {
+    type: "geojson",
+    data,
+  });
+
+  map.addLayer({
+    id: STREET_CASING_LAYER_ID,
+    type: "line",
+    source: STREET_SOURCE_ID,
+    paint: {
+      "line-color": "#064239",
+      "line-width": 8.0,
+      "line-opacity": 0.85,
+    },
+  });
+
+  map.addLayer({
+    id: STREET_LINE_LAYER_ID,
+    type: "line",
+    source: STREET_SOURCE_ID,
+    paint: {
+      "line-color": "#c8a76a",
+      "line-width": 4.5,
+      "line-opacity": 0.95,
+    },
+  });
+}
 
 interface UseSelectedStreetOptions {
-  mapInstanceRef: React.MutableRefObject<MapLibreMap | null>;
+  mapInstanceRef: MutableRefObject<MapLibreMap | null>;
 }
 
 export function useSelectedStreet({
@@ -15,14 +60,7 @@ export function useSelectedStreet({
 
   const clearSelectedStreet = useCallback(() => {
     setSelectedStreet(null);
-    const map = mapInstanceRef.current;
-    if (!map) return;
-    if (map.getLayer("selected-street-casing")) {
-      map.setLayoutProperty("selected-street-casing", "visibility", "none");
-    }
-    if (map.getLayer("selected-street-line")) {
-      map.setLayoutProperty("selected-street-line", "visibility", "none");
-    }
+    setStreetLayersVisibility(mapInstanceRef.current, false);
   }, [mapInstanceRef]);
 
   const handleHighlightStreet = useCallback(
@@ -39,55 +77,17 @@ export function useSelectedStreet({
           geometry: street.geometry,
         };
 
-        const source = getGeoJSONSource(map, "selected-street-source");
+        const source = getGeoJSONSource(map, STREET_SOURCE_ID);
         if (source) {
           source.setData(geojsonData);
         } else {
-          map.addSource("selected-street-source", {
-            type: "geojson",
-            data: geojsonData,
-          });
-
-          map.addLayer({
-            id: "selected-street-casing",
-            type: "line",
-            source: "selected-street-source",
-            paint: {
-              "line-color": "#064239",
-              "line-width": 8.0,
-              "line-opacity": 0.85,
-            },
-          });
-
-          map.addLayer({
-            id: "selected-street-line",
-            type: "line",
-            source: "selected-street-source",
-            paint: {
-              "line-color": "#c8a76a",
-              "line-width": 4.5,
-              "line-opacity": 0.95,
-            },
-          });
+          initStreetLayers(map, geojsonData);
         }
       }
 
-      if (map.getLayer("selected-street-casing")) {
-        map.setLayoutProperty(
-          "selected-street-casing",
-          "visibility",
-          "visible",
-        );
-      }
-      if (map.getLayer("selected-street-line")) {
-        map.setLayoutProperty("selected-street-line", "visibility", "visible");
-      }
+      setStreetLayersVisibility(map, true);
 
-      if (
-        street.bbox &&
-        Array.isArray(street.bbox) &&
-        street.bbox.length === 4
-      ) {
+      if (Array.isArray(street.bbox) && street.bbox.length === 4) {
         const [minX, minY, maxX, maxY] = street.bbox;
         map.fitBounds(
           [
@@ -96,12 +96,16 @@ export function useSelectedStreet({
           ],
           {
             padding: { top: 90, bottom: 90, left: 60, right: 60 },
-            maxZoom: 16.5,
+            maxZoom: STREET_FOCUS_ZOOM,
             duration: 1400,
           },
         );
       } else if (street.coordinates) {
-        map.flyTo({ center: street.coordinates, zoom: 16.5, duration: 1200 });
+        map.flyTo({
+          center: street.coordinates,
+          zoom: STREET_FOCUS_ZOOM,
+          duration: 1200,
+        });
       }
     },
     [mapInstanceRef],

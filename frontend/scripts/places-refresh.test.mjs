@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { watchPlaces, PLACES_REFRESH_MS } from '../src/lib/places-refresh.ts';
+import { watchPlaces, PLACES_REFRESH_MS } from '../src/lib/places/places-refresh.ts';
 
 test('place refresh pauses hidden tabs, prevents overlapping requests, resumes online and cleans up', async () => {
   const page = new EventTarget();

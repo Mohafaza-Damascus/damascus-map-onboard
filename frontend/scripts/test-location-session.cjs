@@ -57,7 +57,7 @@ const scope = {
   },
   Date, Error, Set,
 };
-const source = fs.readFileSync('src/components/useUserLocation.ts', 'utf8');
+const source = fs.readFileSync('src/hooks/useUserLocation.ts', 'utf8');
 vm.runInNewContext(ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, scope);

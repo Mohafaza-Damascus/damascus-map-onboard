@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { applyDatabaseMapData } from '../src/lib/database-map-style.ts';
+import { applyDatabaseMapData } from '../src/lib/map/database-map-style.ts';
 
 test('Street names use the database while all basemap road geometry is preserved', () => {
   const original = JSON.parse(fs.readFileSync(new URL('../public/damascus-clean-style.json', import.meta.url), 'utf8'));

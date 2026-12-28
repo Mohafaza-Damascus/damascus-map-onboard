@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openingHoursForDay, subscribeToLocalDay } from '../src/lib/opening-hours.ts';
+import { openingHoursForDay, subscribeToLocalDay } from '../src/lib/places/opening-hours.ts';
 
 test('shows only the selected weekday and distinguishes closed from unknown', () => {
   const hours = { الأحد: '09:00–17:00', الإثنين: '24/7', الجمعة: 'مغلق' };

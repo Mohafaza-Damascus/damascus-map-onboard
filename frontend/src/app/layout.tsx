@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -29,6 +30,8 @@ const qomra = localFont({
   display: "swap",
 });
 
+const APP_NAME = "خريطة دمشق";
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -39,24 +42,25 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "  محافظة دمشق  ",
-  description: "المنصة الجغرافية الرسمية لمحافظة دمشق - الخريطة المتجهة، شبكة النقل العام، ونقاط الاهتمام المعتمدة",
-  applicationName: "خريطة دمشق",
+  title: "محافظة دمشق",
+  description:
+    "المنصة الجغرافية الرسمية لمحافظة دمشق - الخريطة المتجهة، شبكة النقل العام، ونقاط الاهتمام المعتمدة",
+  applicationName: APP_NAME,
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "خريطة دمشق",
+    title: APP_NAME,
   },
   formatDetection: {
     telephone: true,
   },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+interface RootLayoutProps {
+  children: ReactNode;
+}
+
+export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
   return (
     <html
       lang="ar"
