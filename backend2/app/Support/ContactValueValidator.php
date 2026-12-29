@@ -14,9 +14,10 @@ final class ContactValueValidator
         ? null
         : 'الرقم المختصر يجب أن يتكون من 1 إلى 5 أرقام.';
             case 'phone':
+            case 'fax':
                 return preg_match('/^[0-9]{7}$/D', $value)
                     ? null
-                    : 'رقم الهاتف يجب أن يتكون من 7 أرقام فقط.';
+                    : 'رقم الهاتف أو الفاكس يجب أن يتكون من 7 أرقام فقط.';
 
             case 'mobile':
             case 'whatsapp':
@@ -25,12 +26,9 @@ final class ContactValueValidator
                     : 'الرقم يجب أن يتكون من 10 أرقام ويبدأ بـ 09.';
 
             case 'email':
-                return preg_match(
-                    '/^[A-Za-z0-9._%+-]+@gmail\.com$/D',
-                    $value
-                )
+                return filter_var($value, FILTER_VALIDATE_EMAIL)
                     ? null
-                    : 'البريد الإلكتروني يجب أن يكون بالشكل example@gmail.com';
+                    : 'يرجى إدخال بريد إلكتروني صحيح.';
 
             case 'website':
                 return self::validateHttpUrl($value)

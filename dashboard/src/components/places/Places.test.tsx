@@ -45,6 +45,7 @@ afterEach(() => { cleanup(); mocks.maps.length = 0; mocks.markers.length = 0; vi
 describe('places workflows', () => {
   it.each([
     ['phone', '1234567', ['123456', '12345678', '123a567']],
+    ['fax', '3326796', ['332679', '33267966', '33267a6']],
     ['mobile', '0912345678', ['0812345678', '091234567', '09123456789']],
     ['whatsapp', '0998765432', ['+963998765432', '099876543', '09abcdefgh']],
     ['email', 'place@gmail.com', ['place@yahoo.com', '@gmail.com', 'place @gmail.com', 'place@gmail.com.evil']],
@@ -76,6 +77,12 @@ describe('places workflows', () => {
     expect(screen.getByLabelText('قيمة التواصل').getAttribute('aria-invalid')).toBe('true')
     fireEvent.change(screen.getByLabelText('نوع التواصل'), { target: { value: 'phone' } })
     expect(screen.getByLabelText('قيمة التواصل').getAttribute('aria-invalid')).toBe('false')
+  })
+
+  it('displays a saved fax as the selected contact type', () => {
+    render(<PlaceForm metadata={{ ...metadata, contact_types: [['fax', 'فاكس']] }} initial={{ ...place, communication_info: [{ type: 'fax', value: '3326796' }] }} onSaved={vi.fn()} />)
+    expect((screen.getByLabelText('نوع التواصل') as HTMLSelectElement).value).toBe('fax')
+    expect((screen.getByLabelText('قيمة التواصل') as HTMLInputElement).value).toBe('3326796')
   })
 
   it('shows required-field hints on blur, clears them after correction, and focuses the first missing field', () => {

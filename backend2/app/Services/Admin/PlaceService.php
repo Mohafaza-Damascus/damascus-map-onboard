@@ -331,6 +331,7 @@ $sectors = [
 
     $contactTypes = [
         ['phone', 'هاتف'],
+        ['fax', 'فاكس'],
         ['mobile', 'موبايل'],
         ['whatsapp', 'واتساب'],
         ['email', 'بريد إلكتروني'],

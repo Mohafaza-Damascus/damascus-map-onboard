@@ -9,7 +9,7 @@ use stdClass;
  */
 final class PlaceContact
 {
-    private const KEYS = ['phone', 'mobile', 'short_number', 'whatsapp', 'email', 'website'];
+    private const KEYS = ['phone', 'phones', 'mobile', 'short_number', 'whatsapp', 'email', 'website', 'fax'];
 
     /**
      * @param  iterable<object{type: string, value: string}>  $rows  بترتيب ثابت (id)
@@ -19,6 +19,7 @@ final class PlaceContact
     public static function build(iterable $rows, object|array $openingHours): array
     {
         $contact = array_fill_keys(self::KEYS, '');
+        $contact['phones'] = [];
         $social = [];
 
         foreach ($rows as $row) {
@@ -27,6 +28,10 @@ final class PlaceContact
             // رقم هاتف قصير (حتى 5 خانات) = رقم مختصر
             if ($key === 'phone' && preg_match('/^\p{Nd}+$/u', $row->value) === 1 && mb_strlen($row->value) <= 5) {
                 $key = 'short_number';
+            }
+
+            if ($key === 'phone') {
+                $contact['phones'][] = $row->value;
             }
 
             if (array_key_exists($key, $contact)) {

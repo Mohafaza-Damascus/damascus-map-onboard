@@ -47,9 +47,11 @@ class PlaceFeatureResource extends JsonResource
                 'sector_label' => $this->sector_label,
                 'admin_area_name' => $this->adminArea?->name_ar ?? '',
                 'phone' => $contact['phone'],
+                'phones' => $contact['phones'],
                 'mobile' => $contact['mobile'],
                 'short_number' => $contact['short_number'],
                 'whatsapp' => $contact['whatsapp'],
+                'fax' => $contact['fax'],
                 'is_verified' => $this->is_verified,
             ],
         ];
