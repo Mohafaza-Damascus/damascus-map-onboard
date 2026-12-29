@@ -14,9 +14,10 @@ final class ContactValueValidator
         ? null
         : 'الرقم المختصر يجب أن يتكون من 1 إلى 5 أرقام.';
             case 'phone':
+            case 'fax':
                 return preg_match('/^[0-9]{7}$/D', $value)
                     ? null
-                    : 'رقم الهاتف يجب أن يتكون من 7 أرقام فقط.';
+                    : 'رقم الهاتف أو الفاكس يجب أن يتكون من 7 أرقام فقط.';
 
             case 'mobile':
             case 'whatsapp':

@@ -424,9 +424,11 @@ class PlaceSeeder extends Seeder
                     'is_visible' => true,
                     'is_verified' => true,
                     '_contacts' => [
-                        'phone' => $entry['phones'] ?? '',
+                        'phone' => $entry['phone'] ?? '',
+                        'mobile' => $entry['mobile'] ?? '',
                         'fax' => $entry['fax'] ?? '',
                         'email' => $entry['email'] ?? '',
+                        'website' => $entry['website'] ?? '',
                     ],
                 ]
             );

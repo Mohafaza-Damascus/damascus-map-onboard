@@ -13,4 +13,7 @@ it('returns only neighborhoods in place metadata', function () {
     expect($adminAreas)->toBe([
         ['id' => $neighborhood->id, 'name_ar' => 'حي تجريبي'],
     ]);
+
+    expect(app(PlaceService::class)->metadata()['contact_types'])
+        ->toContain(['fax', 'فاكس']);
 });

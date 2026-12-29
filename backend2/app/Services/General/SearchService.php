@@ -107,7 +107,14 @@ class SearchService
             ],
 
             'counts' => [
-                'all' => count($results),
+                'all' => count($municipalities)
+                    + count($neighborhoods)
+                    + count($streets)
+                    + count($places)
+                    + count($buses),
+
+                'results' => count($results),
+
                 'municipalities' => count($municipalities),
                 'neighborhoods' => count($neighborhoods),
                 'streets' => count($streets),

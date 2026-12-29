@@ -10,7 +10,7 @@ import { lookupAdminArea } from '../../services/adminAreaLookup'
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 const contactMessage = (type: string, value: string) => {
   if (!value) return ''
-  if (type === 'phone') return /^[0-9]{7}$/.test(value) ? '' : 'أدخل رقم هاتف من 7 أرقام.'
+  if (type === 'phone' || type === 'fax') return /^[0-9]{7}$/.test(value) ? '' : 'أدخل رقم هاتف أو فاكس من 7 أرقام.'
   if (type === 'mobile' || type === 'whatsapp') return /^09[0-9]{8}$/.test(value) ? '' : 'أدخل 10 أرقام تبدأ بـ 09.'
   if (type === 'email') {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
