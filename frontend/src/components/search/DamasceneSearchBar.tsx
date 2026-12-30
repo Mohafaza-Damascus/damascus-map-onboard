@@ -307,7 +307,7 @@ export default function DamasceneSearchBar({
   // بحث فوري متجاوب مع تأخير خفيف (Debounce 220ms)
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < MIN_QUERY_LENGTH) return;
+    if (!isSearchOpen || trimmed.length < MIN_QUERY_LENGTH) return;
 
     const controller = new AbortController();
 
@@ -319,16 +319,45 @@ export default function DamasceneSearchBar({
           activeCategorySlug,
           controller.signal,
         );
+        if (controller.signal.aborted) return;
         if (data) {
           setResults(data.results);
           setGrouped(data.grouped);
           setCounts(data.counts);
+          const nextAdminCount =
+            (data.counts.municipalities || 0) +
+            (data.counts.neighborhoods || 0);
+          const nextTabCounts: Record<FilterTabKey, number> = {
+            all: data.results.length,
+            admin: nextAdminCount,
+            streets: data.counts.streets || 0,
+            places: data.counts.places || 0,
+            buses: data.counts.buses || 0,
+          };
+          setActiveTab((prev) =>
+            prev !== 'all' && nextTabCounts[prev] === 0 ? 'all' : prev,
+          );
           setSelectedIndex(-1);
           setIsOpen(true);
+          } else {
+          setResults([]);
+          setGrouped({});
+          setCounts({ all: 0 });
+          setActiveTab('all');
+          setSelectedIndex(-1);
+          setIsOpen(false)
         }
       } catch (e: unknown) {
         if (!(e instanceof Error && e.name === 'AbortError')) {
           console.error('Search request failed:', e);
+          if (!controller.signal.aborted) {
+            setResults([]);
+            setGrouped({});
+            setCounts({ all: 0 });
+            setActiveTab('all');
+            setSelectedIndex(-1);
+            setIsOpen(false);
+          }
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -341,7 +370,7 @@ export default function DamasceneSearchBar({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, activeCategorySlug]);
+ }, [query, activeCategorySlug, isSearchOpen]);
 
   // تصفية النتائج بحسب التبويب النشط
   const filteredResults = useMemo(() => {
@@ -382,6 +411,7 @@ export default function DamasceneSearchBar({
       setResults([]);
       setGrouped({});
       setCounts({ all: 0 });
+      setActiveTab('all');
       setLoading(false);
       setSelectedIndex(-1);
     }

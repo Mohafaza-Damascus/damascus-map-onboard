@@ -60,6 +60,7 @@ function getBusLineSummary(result: RouteResult): string | undefined {
   return result.route_legs
     ?.filter((leg) => leg.mode === "bus")
     .map((leg) => leg.line_name)
+    .filter(Boolean)
     .join(" ← ");
 }
 
@@ -111,6 +112,7 @@ function RoutingHeader({
         <button
           type="button"
           onClick={onClose}
+          aria-label="إغلاق لوحة التوجيه"
           className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
         >
           <X className="w-4 h-4 text-white" />
@@ -327,6 +329,7 @@ export default function RoutingPanel({
 
     const fetchRoute = async () => {
       setRouteResult(null);
+      setTransitPrimary(null);
       setError("");
       callbacksRef.current.onClearRoute();
       setLoading(true);
@@ -355,8 +358,11 @@ export default function RoutingPanel({
           callbacksRef.current.onApplyRouteGeoJSON(data.route_geojson, data);
         }
       } catch (err) {
-        if (isMounted && (err as Error).name !== "AbortError") {
-          setError((err as Error).message || "تعذر الاتصال بخدمة التوجيه.");
+        if (isMounted && !(err instanceof Error && err.name === "AbortError")) {
+          setError(
+            (err instanceof Error && err.message) ||
+              "تعذر الاتصال بخدمة التوجيه.",
+          );
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -378,7 +384,7 @@ export default function RoutingPanel({
   const showThirdStat = mode === "car" || transitUsesBus;
   const originLabel = ORIGIN_LABELS[locationStatus] ?? "موقعي الحالي";
   const hasTransitAlternative = Boolean(
-    mode === "transit" && transitPrimary?.alternatives?.length,
+    mode === "transit" && transitPrimary?.alternatives?.[0]?.legs?.length,
   );
 
   const handleClose = () => {

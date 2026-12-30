@@ -330,6 +330,12 @@ function getCoordinatesBounds(
     [maxX, maxY],
   ];
 }
+function getRoutingBoundsPadding() {
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
+  return isMobile
+    ? { top: 90, bottom: 260, left: 30, right: 30 }
+    : { top: 120, bottom: 90, left: 380, right: 90 };
+}
 
 export function useRoutingLayer({
   mapInstanceRef,
@@ -351,7 +357,7 @@ export function useRoutingLayer({
     routingMarkersRef.current.forEach((marker) => marker.remove());
     routingMarkersRef.current = [];
   }, []);
-
+  useEffect(() => clearMarkers, [clearMarkers]);
   const handleApplyRouteGeoJSON = useCallback(
     (geojson: RouteResult["route_geojson"], result?: RouteResult) => {
       const map = mapInstanceRef.current;
@@ -388,7 +394,7 @@ export function useRoutingLayer({
       const bounds = getCoordinatesBounds(extractRouteCoordinates(routeData));
       if (bounds) {
         map.fitBounds(bounds, {
-          padding: { top: 120, bottom: 90, left: 380, right: 90 },
+          padding: getRoutingBoundsPadding(),
           duration: 1600,
         });
       }

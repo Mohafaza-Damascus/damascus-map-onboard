@@ -77,7 +77,9 @@ interface InitPoiLayersDeps {
     dest: { lon: number; lat: number; title: string } | null,
   ) => void;
   clearPoiHoverRef: MutableRefObject<() => void>;
-}
+  placeDetailRequestRef: MutableRefObject<AbortController | null>;
+ }
+
 
 function initPoiLayers({
   map,
@@ -87,6 +89,7 @@ function initPoiLayers({
   setSelectedPlace,
   setRoutingDestination,
   clearPoiHoverRef,
+  placeDetailRequestRef,
 }: InitPoiLayersDeps) {
   map.addSource(POI_SOURCE_ID, {
     type: "geojson",
@@ -153,7 +156,7 @@ function initPoiLayers({
 
   let hoveredPoiId: number | null = null;
   const clearPoiHover = () => {
-    if (hoveredPoiId !== null) {
+    if (hoveredPoiId !== null && map.getLayer(POI_HOVER_LAYER_ID)) {
       map.setFilter(POI_HOVER_LAYER_ID, NO_HOVER_FILTER);
     }
     hoveredPoiId = null;
@@ -180,12 +183,17 @@ function initPoiLayers({
     setSelectedPlace(preview);
     setRoutingDestination(null);
 
+    placeDetailRequestRef.current?.abort();
+    const controller = new AbortController();
+    placeDetailRequestRef.current = controller;
+
     try {
-      const pData = await fetchPlaceDetail(placeId);
-      if (pData) {
+     const pData = await fetchPlaceDetail(placeId, controller.signal);
+      if (pData && !controller.signal.aborted) {
         setSelectedPlace((current) => (current === preview ? pData : current));
       }
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
       console.error("Error fetching place detail:", err);
     }
   };
@@ -257,7 +265,9 @@ export function usePoiLayer({
   setRoutingDestination,
 }: UsePoiLayerDeps) {
   const poiRequestRef = useRef<AbortController | null>(null);
+  const placeDetailRequestRef = useRef<AbortController | null>(null);
   const clearPoiHoverRef = useRef(() => {});
+
 
   const refreshPoiLayer = useCallback(
     async (map: MapLibreMap, catSlugs: string[]) => {
@@ -277,11 +287,13 @@ export function usePoiLayer({
           setSelectedPlace,
           setRoutingDestination,
           clearPoiHoverRef,
+          placeDetailRequestRef,
         });
         source = getGeoJSONSource(map, POI_SOURCE_ID);
       }
 
       poiRequestRef.current?.abort();
+   
       const controller = new AbortController();
       poiRequestRef.current = controller;
 
@@ -386,12 +398,10 @@ export function usePoiLayer({
       setRoutingDestination,
     ],
   );
-
-  useEffect(() => {
-    return () => {
-      poiRequestRef.current?.abort();
-    };
-  }, []);
+const abortPendingRequests = useCallback(() => {
+    poiRequestRef.current?.abort();
+    placeDetailRequestRef.current?.abort();  }, []);
+  useEffect(() => abortPendingRequests, [abortPendingRequests]);
 
   useEffect(() => {
     if (loading) return;

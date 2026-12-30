@@ -282,7 +282,7 @@ function setLayersPaint(
 function syncNaturePaint(map: ThemeableMap, activeNaturePaint: PaintEntry[]) {
   const originalPaint = getOriginalPaintCache(map);
 
-  // حفظ القيم الأصلية مرة واحدة ثم استعادتها قبل تطبيق لوحة الوضع الحالي
+ 
   for (const [id, prop] of GOVERNORATE_NATURE_PAINT) {
     if (!map.getLayer(id)) continue;
 
@@ -291,7 +291,9 @@ function syncNaturePaint(map: ThemeableMap, activeNaturePaint: PaintEntry[]) {
       originalPaint.set(key, map.getPaintProperty(id, prop) ?? null);
     }
 
-    safeSetPaint(map, id, prop, originalPaint.get(key));
+   if (activeNaturePaint.length === 0) {
+      safeSetPaint(map, id, prop, originalPaint.get(key));
+    }
   }
 
   for (const [id, prop, color] of activeNaturePaint) {

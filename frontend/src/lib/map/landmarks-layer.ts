@@ -147,6 +147,7 @@ export function setupLandmarkLayers(
   map: MapLibreMap,
   getAssetUrl: (path: string) => string,
   onSelectLandmark: (item: LandmarkSelectPayload) => void,
+  shouldIgnoreClick?: () => boolean,
 ): void {
   if (!map || map.getSource(LANDMARKS_SOURCE_ID)) return;
 
@@ -166,6 +167,7 @@ export function setupLandmarkLayers(
   };
 
   const handleClick = (e: MapLayerMouseEvent) => {
+    if (shouldIgnoreClick?.()) return;
     const feat = e.features?.[0];
     if (!feat) return;
 

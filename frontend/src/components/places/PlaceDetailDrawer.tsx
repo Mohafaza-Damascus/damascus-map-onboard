@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useSyncExternalStore, type AnimationEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type AnimationEvent,
+} from "react";
 import {
   openingHoursForDay,
   subscribeToLocalDay,
@@ -63,6 +70,7 @@ export interface PlaceDetailData {
     whatsapp?: string;
     email?: string;
     website?: string;
+    fax?: string;
     social_media?: Record<string, string>;
     opening_hours?: unknown;
   };
@@ -357,7 +365,8 @@ export default function PlaceDetailDrawer({
   onStartRouting,
   onSelectNeighborhood,
 }: PlaceDetailDrawerProps) {
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"copied" | "error" | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showDescription, setShowDescription] = useState(false);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -368,6 +377,14 @@ export default function PlaceDetailDrawer({
     () => new Date().getDay(),
     () => null,
   );
+  const clearCopyTimer = useCallback(() => {
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearCopyTimer, [clearCopyTimer]);
 
   if (!place) return null;
 
@@ -376,7 +393,7 @@ export default function PlaceDetailDrawer({
   const activeMedia = hasMedia ? (place.media[activeMediaIndex] ?? null) : null;
   const displayImage =
     activeMedia?.url ||
-    place.media.find((m) => m.is_cover)?.url ||
+    place.media?.find((m) => m.is_cover)?.url ||
     getPlaceholderUrl(place.category.slug);
   const allMedia: PlaceMediaItem[] = hasMedia
     ? place.media
@@ -420,10 +437,19 @@ export default function PlaceDetailDrawer({
   };
 
   const handleCopyLink = async () => {
-    await navigator.clipboard.writeText(locationShareUrl);
-    setCopied(true);
+   clearCopyTimer();
+    try {
+      await navigator.clipboard.writeText(locationShareUrl);
+      setCopyStatus("copied");
+    } catch (err) {
+      console.warn("Clipboard copy failed:", err);
+      setCopyStatus("error");
+    }
     setIsShareOpen(false);
-    setTimeout(() => setCopied(false), COPIED_TOAST_DURATION_MS);
+   copyTimerRef.current = setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopyStatus(null);
+    }, COPIED_TOAST_DURATION_MS);
   };
 
   return (
@@ -567,9 +593,18 @@ export default function PlaceDetailDrawer({
 
         <div className="pointer-events-none absolute bottom-0 inset-x-0 h-6 bg-gradient-to-t from-[#fdfbf7] dark:from-zinc-900 to-transparent z-20" />
 
-        {copied && (
-          <div className="absolute bottom-3 inset-x-4 p-2 rounded-xl bg-[#064239] text-[#f7f4ed] text-xs font-bold text-center z-30 shadow-lg animate-in fade-in slide-in-from-bottom-2">
-            تم نسخ رابط المكان بنجاح!
+        {copyStatus && (
+          <div
+            role={copyStatus === "error" ? "alert" : "status"}
+           className={`absolute bottom-3 inset-x-4 p-2 rounded-xl text-xs font-bold text-center z-30 shadow-lg animate-in fade-in slide-in-from-bottom-2 ${
+              copyStatus === "error"
+                ? "bg-red-700 text-white"
+                : "bg-[#064239] text-[#f7f4ed]"
+            }`}
+          >
+            {copyStatus === "error"
+             ? "تعذر نسخ الرابط تلقائياً."
+              : "تم نسخ رابط المكان بنجاح!"}
           </div>
         )}
 

@@ -243,8 +243,16 @@ export function useAdminSelection({
       if (parentId) {
         const parentMun = adminFeaturesById.get(Number(parentId));
         if (parentMun) {
+          if (selectedMunIdRef.current !== parentMun.properties.id) {
+            setBoundaryFeatureState(map, selectedMunIdRef.current, {
+              selected: false,
+            });
+          }
           setSelectedMunicipality(parentMun.properties);
           selectedMunIdRef.current = parentMun.properties.id;
+          setBoundaryFeatureState(map, parentMun.properties.id, {
+            selected: true,
+          });
         }
       }
 
@@ -270,6 +278,7 @@ export function useAdminSelection({
     (neighName: string) => {
       if (!adminGeoJsonRef.current) return;
       const cleanName = neighName.replace(/^حي\s*/, "").trim();
+      if (!cleanName) return;
       const feat = adminGeoJsonRef.current.features.find(
         (f) =>
           f.properties.level === ADMIN_LEVEL_NEIGHBORHOOD &&

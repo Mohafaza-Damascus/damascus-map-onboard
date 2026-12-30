@@ -165,12 +165,8 @@ const prev = latest.current;
         : "خدمة الموقع غير متاحة. فعّلها على الجهاز ثم اضغط تحديد موقعي.";
 
       setMessage(detail);
-      if (isPermissionDenied) {
-        setStatus("denied");
-        stopFollowing();
-      } else {
-        setStatus("unavailable");
-      }
+     setStatus(isPermissionDenied ? "denied" : "unavailable");
+      stopFollowing();
 
       if (lastPosition) updateMarker(lastPosition, true);
       rejectWaiting(detail);

@@ -43,7 +43,9 @@ function LightboxMediaViewer({
   item: PlaceMediaItem | undefined;
   title: string;
 }) {
-  if (item?.type === "video") {
+  if (!item) return null;
+
+  if (item.type === "video") {
     const embedUrl = getEmbedVideoUrl(item.url);
     if (embedUrl) {
       return (
@@ -69,8 +71,8 @@ function LightboxMediaViewer({
 
   return (
     <img
-      src={item?.url}
-      alt={item?.caption || title}
+      src={item.url}
+      alt={item.caption || title}
       className="max-h-[75vh] max-w-[90vw] object-contain rounded-2xl shadow-2xl transition-all"
     />
   );

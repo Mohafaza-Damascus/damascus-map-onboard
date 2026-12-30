@@ -15,6 +15,10 @@ const ALEF_MAKSURA_REGEX = /ى/g;
 const ARABIC_INDIC_DIGITS_REGEX = /[٠-٩]/g;
 const EXTENDED_ARABIC_DIGITS_REGEX = /[۰-۹]/g;
 const WHITESPACE_REGEX = /\s+/g;
+const REMOVED_CHAR_REGEX =
+  /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u064B-\u065F\u0670\u0640]/;
+const COMBINING_DIACRITIC_REGEX = /[\u064B-\u065F\u0670]/;
+const SINGLE_WHITESPACE_REGEX = /^\s$/;
 
 const ARABIC_INDIC_ZERO_CODE = 0x0660;
 const EXTENDED_ARABIC_ZERO_CODE = 0x06f0;
@@ -47,7 +51,57 @@ export function normalizeForMatch(value: string): string {
     .replace(WHITESPACE_REGEX, " ")
     .toLowerCase();
 }
+function normalizeWithIndexMap(value: string): {
+  normalized: string;
+  starts: number[];
+  ends: number[];
+} {
+  let normalized = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let inWhitespace = false;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (REMOVED_CHAR_REGEX.test(ch)) {
+      continue;
+    }
 
+    if (SINGLE_WHITESPACE_REGEX.test(ch)) {
+      if (inWhitespace) {
+        ends[ends.length - 1] = i + 1;
+        continue;
+      }
+      inWhitespace = true;
+      normalized += " ";
+      starts.push(i);
+      ends.push(i + 1);
+      continue;
+    }
+    inWhitespace = false;
+    const mapped = normalizeForMatch(ch);
+    for (let j = 0; j < mapped.length; j++) {
+      normalized += mapped[j];
+      starts.push(i);
+      ends.push(i + 1);
+    }
+  }
+
+  return { normalized, starts, ends };
+}
+
+function findPrevBaseChar(text: string, fromIndex: number): string {
+  for (let i = fromIndex; i >= 0; i--) {
+    if (!COMBINING_DIACRITIC_REGEX.test(text[i])) return text[i];
+  }
+  return "";
+}
+
+function findNextBaseChar(text: string, fromIndex: number): string {
+  for (let i = fromIndex; i < text.length; i++) {
+    if (!COMBINING_DIACRITIC_REGEX.test(text[i])) return text[i];
+  }
+  return "";
+}
 export interface HighlightMatchParts {
   before: string;
   match: string;
@@ -64,32 +118,48 @@ export function getHighlightMatchParts(
   const trimmedQuery = query.trim();
   if (!text || !trimmedQuery) return null;
 
-  const normalizedText = normalizeForMatch(text);
+
   const normalizedQuery = normalizeForMatch(trimmedQuery);
   if (!normalizedQuery) return null;
 
-  let matchStart = normalizedText.indexOf(normalizedQuery);
-  let matchLength = normalizedQuery.length;
+ const { normalized: normalizedText, starts, ends } =
+    normalizeWithIndexMap(text);
+  const normIndex = normalizedText.indexOf(normalizedQuery);
 
-  if (matchStart === -1) {
+  if (normIndex === -1) {
     const compactQuery = normalizedQuery.replace(WHITESPACE_REGEX, "");
     const compactText = normalizedText.replace(WHITESPACE_REGEX, "");
     if (compactText.includes(compactQuery)) {
-      matchStart = 0;
-      matchLength = text.length;
+     return {
+        before: "",
+       match: text,
+        after: "",
+        connectsLeft: false,
+        connectsRight: false,
+       isMidWord: false,
+      };
     }
+    return null;
   }
+const matchStart = starts[normIndex];
+  let matchEnd = ends[normIndex + normalizedQuery.length - 1];
 
+  while (
+    matchEnd < text.length &&
+    COMBINING_DIACRITIC_REGEX.test(text[matchEnd])
+  ) {
+    matchEnd++;
+  }
   if (matchStart === -1) return null;
 
-  const matchEnd = Math.min(text.length, matchStart + matchLength);
-  const connectsLeft =
-    matchStart > 0 &&
-    isArabicConnectingPair(text[matchStart - 1], text[matchStart]);
-  const connectsRight =
-    matchEnd < text.length &&
-    isArabicConnectingPair(text[matchEnd - 1], text[matchEnd]);
-
+  const connectsLeft = isArabicConnectingPair(
+    findPrevBaseChar(text, matchStart - 1),
+    text[matchStart],
+  );
+  const connectsRight = isArabicConnectingPair(
+    findPrevBaseChar(text, matchEnd - 1),
+    findNextBaseChar(text, matchEnd),
+  );
   return {
     before: text.substring(0, matchStart),
     match: text.substring(matchStart, matchEnd),
