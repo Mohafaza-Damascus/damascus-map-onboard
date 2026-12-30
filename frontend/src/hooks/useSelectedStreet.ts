@@ -83,9 +83,12 @@ export function useSelectedStreet({
         } else {
           initStreetLayers(map, geojsonData);
         }
+        setStreetLayersVisibility(map, true);
+      } else {
+        setStreetLayersVisibility(map, false);
       }
 
-      setStreetLayersVisibility(map, true);
+   
 
       if (Array.isArray(street.bbox) && street.bbox.length === 4) {
         const [minX, minY, maxX, maxY] = street.bbox;

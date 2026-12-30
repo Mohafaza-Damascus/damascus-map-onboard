@@ -505,7 +505,8 @@ function bindAdminEvents(deps: SetupAdminLayersDeps) {
     map.getCanvas().style.cursor = "";
     setHoveredAdminArea(null);
   };
-
+     let cachedMunCountId: number | null = null;
+     let cachedMunChildCount: number | undefined;
   // أحداث التفاعل مع القطاعات
   map.on("click", SECTORS_FILL_LAYER_ID, (e) => {
     if (routePickModeRef.current || !showAdminAreasRef.current) return;
@@ -517,10 +518,12 @@ function bindAdminEvents(deps: SetupAdminLayersDeps) {
 
   map.on("mousemove", SECTORS_FILL_LAYER_ID, (e) => {
     const rawId = e.features?.[0]?.properties?.id;
+    const sectorId =
+      rawId !== undefined && rawId !== null ? Number(rawId) : null;
     updateHoveredFeature(
       map,
       hoveredSectorIdRef,
-      rawId !== undefined && rawId !== null ? Number(rawId) : null,
+     sectorId !== null && Number.isFinite(sectorId) ? sectorId : null,
     );
     map.getCanvas().style.cursor = "pointer";
   });
@@ -539,22 +542,26 @@ function bindAdminEvents(deps: SetupAdminLayersDeps) {
     if (!feat) return;
 
     const id = Number(feat.id);
+    if (!Number.isFinite(id)) return;
     updateHoveredFeature(map, hoveredMunIdRef, id);
     map.getCanvas().style.cursor = "pointer";
 
     const p = feat.properties as AdminAreaProperties;
-    const childCount = adminGeoJsonRef.current
-      ? adminGeoJsonRef.current.features.filter(
-          (f) =>
-            Number(f.properties?.level) === 10 &&
-            Number(f.properties?.parent_id) === id,
-        ).length
-      : undefined;
+   if (cachedMunCountId !== id || cachedMunChildCount === undefined) {
+      cachedMunCountId = id;
+      cachedMunChildCount = adminGeoJsonRef.current
+        ? adminGeoJsonRef.current.features.filter(
+            (f) =>
+              Number(f.properties?.level) === ADMIN_LEVEL_NEIGHBORHOOD &&
+              Number(f.properties?.parent_id) === id,
+          ).length
+       : undefined;
+    }
 
     setHoveredAdminArea({
       name_ar: p.name_ar,
       level: ADMIN_LEVEL_MUNICIPALITY,
-      neighborhoods_count: childCount,
+     neighborhoods_count: cachedMunChildCount,
       point: { x: e.point.x, y: e.point.y },
     });
   });
@@ -622,7 +629,10 @@ function bindAdminEvents(deps: SetupAdminLayersDeps) {
     }
     if (!showAdminAreasRef.current) return;
 
-    updateHoveredFeature(map, hoveredNeighIdRef, Number(feat.id));
+    const neighId = Number(feat.id);
+    if (Number.isFinite(neighId)) {
+      updateHoveredFeature(map, hoveredNeighIdRef, neighId);
+    }
 
     const p = feat.properties as AdminAreaProperties;
     setHoveredAdminArea({
@@ -800,7 +810,11 @@ function restoreMaskedLabels(
 ) {
   for (const layer of basemapLabels) {
     const originalTextField = layer.layout?.["text-field"];
-    if (maskedLabels.delete(layer.id) && originalTextField !== undefined) {
+    if (
+      maskedLabels.delete(layer.id) &&
+      originalTextField !== undefined &&
+      map.getLayer(layer.id)
+    ) {
       map.setLayoutProperty(layer.id, "text-field", originalTextField);
     }
   }
@@ -885,7 +899,8 @@ export function bindAdminVisibility({
           mask ??= labelAreaMask(areas);
           for (const layer of pending.splice(0, 3)) {
             const originalTextField = layer.layout?.["text-field"];
-            if (originalTextField === undefined) continue;
+            if (originalTextField === undefined || !map.getLayer(layer.id))
+              continue;
             map.setLayoutProperty(
               layer.id,
               "text-field",

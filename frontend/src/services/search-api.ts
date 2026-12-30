@@ -48,6 +48,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+async function parseJsonSafe(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
+    }
+    return null;
+  }
+}
+
 function buildSearchUrl(
   query: string,
   activeCategorySlug?: string | null,
@@ -67,7 +78,7 @@ export async function fetchSearchResults(
   const res = await fetch(buildSearchUrl(query, activeCategorySlug), { signal });
   if (!res.ok) return null;
 
-  const payload: unknown = await res.json();
+  const payload = await parseJsonSafe(res);
   if (!isRecord(payload)) return null;
 
   const results = Array.isArray(payload.results)

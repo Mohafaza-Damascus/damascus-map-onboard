@@ -78,9 +78,13 @@ const subscribeColorMode = (onStoreChange: () => void) => {
   };
 };
 
-const getColorModeSnapshot = () =>
-  localStorage.getItem(COLOR_MODE_KEY) === "dark";
-
+  const getColorModeSnapshot = () => {
+  try {
+    return localStorage.getItem(COLOR_MODE_KEY) === "dark";
+  } catch {
+    return false;
+  }
+  };
 export default function MapViewer() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<MapLibreMap | null>(null);
@@ -94,7 +98,7 @@ export default function MapViewer() {
   const handleSelectLandmarkRef = useRef<(item: LandmarkSelectPayload) => void>(
     () => {},
   );
-
+  const placeDetailRequestRef = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(true);
   const [mapInstance, setMapInstance] =
     useState<Parameters<typeof useUserLocation>[0]>(null);
@@ -135,7 +139,14 @@ export default function MapViewer() {
   const [selectedSector, setSelectedSector] = useState<string | null>(null);
   const selectedSectorRef = useRef<string | null>(null);
 
-  const [availableSectors, setAvailableSectors] = useState<PlaceSector[]>([]);
+  const [sectorsState, setSectorsState] = useState<{
+    key: string;
+    items: PlaceSector[];
+  }>({ key: "", items: [] });
+  const primaryCategorySlug = selectedCategories[0];
+  const sectorQueryKey = selectedSubcategory
+    ? `${primaryCategorySlug ?? ""}:${selectedSubcategory}`
+    : "";
    const {
     selectedPlace,
     setSelectedPlace,
@@ -288,7 +299,7 @@ export default function MapViewer() {
   useEffect(() => {
     let isMounted = true;
     if (!mapContainerRef.current || mapInstanceRef.current) return;
-
+     const styleController = new AbortController();
     import("maplibre-gl").then(async (maplibregl) => {
       if (!isMounted || !mapContainerRef.current || mapInstanceRef.current)
         return;
@@ -315,8 +326,17 @@ export default function MapViewer() {
       }
 
       try {
-        const res = await fetch(getAssetUrl("/damascus-clean-style.json?v=2"));
-        const style = applyDatabaseMapData(await res.json(), getApiBaseUrl());
+       const res = await fetch(getAssetUrl("/damascus-clean-style.json?v=2"), {
+          signal: styleController.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`Map style request failed: ${res.status}`);
+        }
+        const styleJson = await res.json();
+        if (!isMounted || !mapContainerRef.current || mapInstanceRef.current)
+          return;
+
+        const style = applyDatabaseMapData(styleJson, getApiBaseUrl());
         basemapLabels.current = style.layers.filter(
           (layer): layer is SymbolLayerSpecification =>
             layer.type === "symbol" &&
@@ -415,8 +435,11 @@ export default function MapViewer() {
             map.getCanvas().style.cursor = "";
           });
 
-          setupLandmarkLayers(map, getAssetUrl, (item) =>
-            handleSelectLandmarkRef.current?.(item),
+         setupLandmarkLayers(
+            map,
+            getAssetUrl,
+            (item) => handleSelectLandmarkRef.current?.(item),
+            () => Boolean(routePickModeRef.current),
           );
           mapHandlersRef.current?.refreshPoiLayer(
             map,
@@ -432,6 +455,7 @@ export default function MapViewer() {
         mapInstanceRef.current = map;
         setMapInstance(map);
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
         console.error("Error initializing map:", err);
         if (isMounted) setLoading(false);
       }
@@ -439,6 +463,7 @@ export default function MapViewer() {
 
     return () => {
       isMounted = false;
+      styleController.abort();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -505,7 +530,6 @@ export default function MapViewer() {
     loading,
     selectedCategories,
     selectedSubcategory,
-    selectedSector,
     refreshPoiLayer,
   ]);
 
@@ -513,16 +537,18 @@ export default function MapViewer() {
     const map = mapInstanceRef.current;
     if (!map?.getLayer("places-poi-pins")) return;
 
-    if (selectedPlaceRef.current) {
+    if (selectedPlace?.location) {
       setPoiFilter(map, [
         "==",
         ["to-number", ["get", "id"]],
-        Number(selectedPlaceRef.current.id),
+        Number(selectedPlace.id),
       ]);
       return;
     }
 
-    if (selectedSubcategory) {
+    if (selectedSector) {
+      setPoiFilter(map, ["==", ["get", "sector"], selectedSector]);
+    } else if (selectedSubcategory) {
       setPoiFilter(map, [
         "in",
         ["get", "sub_category_slug"],
@@ -531,34 +557,37 @@ export default function MapViewer() {
     } else {
       setPoiFilter(map, null);
     }
-  }, [selectedSubcategory, categories, selectedPlaceRef]);
+ }, [selectedPlace, selectedSector, selectedSubcategory, categories]);
 
   useEffect(() => {
-    if (!selectedSubcategory) {
+    if (!selectedSubcategory || !sectorQueryKey) {
       return;
     }
 
     const controller = new AbortController();
     fetchPlaceSectors(
       selectedSubcategory,
-      selectedCategories[0],
+      primaryCategorySlug,
       controller.signal,
     )
-      .then((results) => setAvailableSectors(results))
+      .then((results) =>
+        setSectorsState({ key: sectorQueryKey, items: results }),
+      )
       .catch((err) => {
         if (err.name !== "AbortError") {
           console.warn("Sector fetch notice:", err);
-          setAvailableSectors([]);
+          setSectorsState({ key: sectorQueryKey, items: [] });
         }
       });
 
     return () => controller.abort();
-  }, [selectedSubcategory, selectedCategories]);
+  }, [selectedSubcategory, primaryCategorySlug, sectorQueryKey]);
 
   const handleSelectCommandCategory = (slug: string | null) => {
     clearAdminSelection();
     clearPoiHoverRef.current();
     poiRequestRef.current?.abort();
+    placeDetailRequestRef.current?.abort();
     selectedCategoriesRef.current = slug ? [slug] : [];
     selectedPlaceRef.current = null;
     selectedSubcategoryRef.current = null;
@@ -601,9 +630,12 @@ export default function MapViewer() {
       setRoutingDestination(null);
 
       if (item.id) {
+        placeDetailRequestRef.current?.abort();
+        const controller = new AbortController();
+        placeDetailRequestRef.current = controller;
         try {
-          const pData = await fetchPlaceDetail(item.id);
-          if (pData) {
+         const pData = await fetchPlaceDetail(item.id, controller.signal);
+         if (pData && !controller.signal.aborted) {
             setSelectedPlace((current) =>
               current === preview
                 ? {
@@ -618,6 +650,7 @@ export default function MapViewer() {
             );
           }
         } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") return;
           console.error("Error fetching landmark detail:", err);
         }
       }
@@ -700,9 +733,16 @@ export default function MapViewer() {
       selectedPlaceRef.current = preview;
       setSelectedPlace(preview);
       setRoutingDestination(null);
+      placeDetailRequestRef.current?.abort();
+      const controller = new AbortController();
+      placeDetailRequestRef.current = controller;
       try {
-        const pData = await fetchPlaceDetail(item.id);
-        if (pData && selectedPlaceRef.current === preview) {
+       const pData = await fetchPlaceDetail(item.id, controller.signal);
+        if (
+          pData &&
+          !controller.signal.aborted &&
+          selectedPlaceRef.current === preview
+        ) {
           setSelectedPlace(pData);
           setRoutingDestination(null);
 
@@ -711,6 +751,7 @@ export default function MapViewer() {
           }
         }
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
         console.error("Error fetching searched place detail:", err);
       }
     } else if (item.type === "bus") {
@@ -743,7 +784,7 @@ export default function MapViewer() {
         selectedCategorySlug={selectedCategories[0] || null}
         selectedSubcategorySlug={selectedSubcategory}
         selectedSectorSlug={selectedSector}
-        sectors={selectedSubcategory ? availableSectors : []}
+        sectors={sectorsState.key === sectorQueryKey ? sectorsState.items : []}
         activeTheme={activeTheme}
         mapViewMode={mapViewMode}
         onSelectCategory={handleSelectCommandCategory}

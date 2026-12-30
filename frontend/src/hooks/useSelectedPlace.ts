@@ -114,7 +114,7 @@ export function useSelectedPlace({
 
     if (!selectedPlace?.location) {
       resetPlaceCamera();
-      setPoiFilter(map, null);
+      
       return;
     }
 

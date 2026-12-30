@@ -20,6 +20,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+async function parseJsonSafe(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
+    }
+    return null;
+  }
+}
+
 async function fetchJsonObject<T>(
   url: string,
   init?: RequestInit,
@@ -27,7 +38,7 @@ async function fetchJsonObject<T>(
   const res = await fetch(url, init);
   if (!res.ok) return null;
 
-  const payload: unknown = await res.json();
+  const payload = await parseJsonSafe(res);
   return isRecord(payload) ? (payload as unknown as T) : null;
 }
 

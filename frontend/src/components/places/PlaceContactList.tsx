@@ -7,6 +7,7 @@ import {
   MessageCircle,
   Mail,
   Globe,
+  Printer,
   ExternalLink,
 } from "lucide-react";
 import type { PlaceDetailData } from "@/components/places/PlaceDetailDrawer";
@@ -23,7 +24,7 @@ type ContactRowVariant = "default" | "amber" | "emerald";
 
 interface ContactItem {
   key: string;
-  href: string;
+  href?: string;
   Icon: typeof Phone;
   iconClassName: string;
   label?: string;
@@ -99,6 +100,17 @@ function buildContactItems(
       variant: "default",
     });
   }
+ if (contact.fax) {
+  items.push({
+    key: "fax",
+    Icon: Printer,
+    iconClassName: DEFAULT_ICON_CLASS,
+    label: "فاكس:",
+    value: contact.fax,
+    valueDir: "ltr",
+    variant: "default",
+  });
+ }
 
   if (contact.mobile) {
     items.push({
@@ -163,10 +175,8 @@ function buildContactItems(
 function ContactRow({ item }: { item: ContactItem }) {
   const { Icon, variant } = item;
   const styles = ROW_VARIANT_STYLES[variant];
-  const linkProps = item.external ? EXTERNAL_LINK_PROPS : undefined;
-
-  return (
-    <a href={item.href} {...linkProps} className={styles.row}>
+  const content = (
+    <>
       <div className="flex items-center gap-2">
         <Icon className={item.iconClassName} />
         {item.label && <span className={styles.label}>{item.label}</span>}
@@ -174,16 +184,32 @@ function ContactRow({ item }: { item: ContactItem }) {
           {item.value}
         </span>
       </div>
-      {item.actionLabel ? (
-        <span className={styles.action}>{item.actionLabel}</span>
-      ) : (
-        <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
-      )}
+      {item.href &&
+        (item.actionLabel ? (
+          <span className={styles.action}>{item.actionLabel}</span>
+        ) : (
+          <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
+        ))}
+    </>
+  );
+
+  if (!item.href) {
+    return (
+      <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 text-xs font-bold text-[#064239] dark:text-zinc-200">
+        {content}
+      </div>
+    );
+  }
+  const linkProps = item.external ? EXTERNAL_LINK_PROPS : undefined;
+
+  return (
+    <a href={item.href} {...linkProps} className={styles.row}>
+   {content}
     </a>
   );
 }
 
-function SocialMediaLinks({ entries }: { entries: Array<[string, unknown]> }) {
+function SocialMediaLinks({ entries }: { entries: Array<[string, string]> }) {
   return (
     <div className="p-2.5 rounded-xl bg-white dark:bg-zinc-800 border border-black/5 space-y-1.5">
       <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 block">
@@ -193,7 +219,7 @@ function SocialMediaLinks({ entries }: { entries: Array<[string, unknown]> }) {
         {entries.map(([network, url]) => (
           <a
             key={network}
-            href={formatWebsiteUrl(String(url))}
+            href={formatWebsiteUrl(url)}
             {...EXTERNAL_LINK_PROPS}
             className="text-[10px] px-2 py-0.5 rounded-md bg-[#f7f4ed] dark:bg-zinc-700 text-[#064239] dark:text-zinc-200 font-bold hover:bg-[#edebe0] transition-all flex items-center gap-1"
           >
@@ -209,8 +235,13 @@ function SocialMediaLinks({ entries }: { entries: Array<[string, unknown]> }) {
 export default function PlaceContactList({ contact }: PlaceContactListProps) {
   const contactItems = buildContactItems(contact);
   const socialEntries =
-    contact?.social_media && typeof contact.social_media === "object"
-      ? Object.entries(contact.social_media)
+   contact?.social_media &&
+    typeof contact.social_media === "object" &&
+    !Array.isArray(contact.social_media)
+      ? Object.entries(contact.social_media).filter(
+          (entry): entry is [string, string] =>
+            typeof entry[1] === "string" && entry[1].trim().length > 0,
+        )
       : [];
 
   if (contactItems.length === 0 && socialEntries.length === 0) return null;

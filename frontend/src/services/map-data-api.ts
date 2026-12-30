@@ -22,16 +22,40 @@ const ADMIN_AREAS_FALLBACK_PATH = "/data/damascus_admin_areas.geojson";
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+async function parseJsonSafe(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
+    }
+   return null;
+  }
+}
 
-function createCachedLoader<T>(loader: () => Promise<T>): () => Promise<T> {
+function createCachedLoader<T>(
+  loader: () => Promise<T>,
+  shouldCache: (value: T) => boolean = () => true,
+): () => Promise<T> {
   let cachedPromise: Promise<T> | null = null;
 
   return () => {
     if (!cachedPromise) {
-      cachedPromise = loader().catch((error) => {
-        cachedPromise = null;
-        throw error;
-      });
+     const request = loader()
+        .then((value) => {
+          if (!shouldCache(value) && cachedPromise === request) {
+            cachedPromise = null;
+          }
+          return value;
+        })
+        .catch((error) => {
+          if (cachedPromise === request) {
+            cachedPromise = null;
+          }
+          throw error;
+        });
+
+     cachedPromise = request;
     }
     return cachedPromise;
   };
@@ -43,7 +67,7 @@ async function fetchJson<T>(url: string, errorLabel: string): Promise<T> {
     throw new Error(`${errorLabel}: ${response.status}`);
   }
 
-  const payload: unknown = await response.json();
+  const payload = await parseJsonSafe(response);
   if (!isRecord(payload)) {
     throw new Error(`${errorLabel}: invalid JSON response`);
   }
@@ -57,7 +81,10 @@ async function fetchAdminAreas(): Promise<AdminAreasGeoJSON> {
       `${getApiBaseUrl()}/admin-areas/`,
       "Admin areas request failed",
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
+   }
     return fetchJson<AdminAreasGeoJSON>(
       getAssetUrl(ADMIN_AREAS_FALLBACK_PATH),
       "Admin GeoJSON fallback failed",
@@ -69,7 +96,7 @@ async function fetchTransitLines(): Promise<TransitLinesResponse | null> {
   const response = await fetch(`${getApiBaseUrl()}/transit/lines/`);
   if (!response.ok) return null;
 
-  const payload: unknown = await response.json();
+  const payload = await parseJsonSafe(response);
   return isRecord(payload)
     ? (payload as unknown as TransitLinesResponse)
     : null;
@@ -86,7 +113,10 @@ export const loadAdminAreas =
   createCachedLoader<AdminAreasGeoJSON>(fetchAdminAreas);
 
 export const loadTransitLines =
-  createCachedLoader<TransitLinesResponse | null>(fetchTransitLines);
+  createCachedLoader<TransitLinesResponse | null>(
+    fetchTransitLines,
+    (value) => value !== null,
+  );
 
 export const loadCategories =
   createCachedLoader<CategoriesResponse>(fetchCategories);

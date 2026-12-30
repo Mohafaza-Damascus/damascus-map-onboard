@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import path from "path/win32";
+import path from "node:path";
 
 // بتنقرأ وقت الـ build، فأي تغيير عليها بيحتاج Redeploy.
 const backend = (process.env.BACKEND_ORIGIN || "http://127.0.0.1:8000").replace(/\/+$/, "");

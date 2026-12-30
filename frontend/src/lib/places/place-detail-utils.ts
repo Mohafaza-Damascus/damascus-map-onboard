@@ -41,7 +41,11 @@ export const DEFAULT_PLACEHOLDERS: Record<string, string> = {
 };
 
 export function getPlaceholderUrl(categorySlug: string): string {
-  return DEFAULT_PLACEHOLDERS[categorySlug] || DEFAULT_PLACEHOLDERS.default;
+  return (
+    (Object.prototype.hasOwnProperty.call(DEFAULT_PLACEHOLDERS, categorySlug)
+      ? DEFAULT_PLACEHOLDERS[categorySlug]
+      : undefined) || DEFAULT_PLACEHOLDERS.default
+  );
 }
 
 export function getEmbedVideoUrl(url: string): string | null {
@@ -114,7 +118,9 @@ export function formatCleanAddress(
 
 export function hasOpeningHours(hours: unknown): boolean {
   if (typeof hours === "string") return Boolean(hours.trim());
-  if (!hours || typeof hours !== "object") return false;
+  if (!hours || typeof hours !== "object" || Array.isArray(hours)) {
+   return false;
+  }
 
   return Object.entries(hours).some(
     ([key, value]) =>
